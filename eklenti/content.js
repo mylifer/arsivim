@@ -92,7 +92,7 @@
   function scroller() {
     const page = document.scrollingElement;
     let best = page, room = page.scrollHeight - page.clientHeight;
-    if (scan.platform !== "instagram" || room > 400) return page;
+    if (scan.platform === "youtube" || room > 400) return page;
     for (const e of document.querySelectorAll("div, main, section")) {
       const r = e.scrollHeight - e.clientHeight;
       if (r > room && e.clientHeight > 200 && e.clientWidth > 250 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { best = e; room = r; }

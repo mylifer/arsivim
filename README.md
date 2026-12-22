@@ -15,7 +15,7 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 ## Kullan
 
 1. Instagram, X ve YouTube'a Firefox'ta giriş yapmış ol.
-2. "Tara ve ekle"ye bas, kullanıcı adlarını yaz.
+2. "Tara ve ekle"ye bas, Instagram kullanıcı adını yaz.
 3. Bir satırda "Hepsini tara"ya bas. Açılan sekmeyi bitene kadar görünür tut.
 4. Sonraki seferlerde "Yenileri al" yeterli.
 

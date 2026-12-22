@@ -10,7 +10,7 @@ const num = n => n.toLocaleString("tr");
 const day = ms => ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "short", year: "numeric" }) : "";
 
 let settings, havePic = new Set(), items = [], shown = [], drawn = 0;
-const view = { cat: "home", platform: "", list: "", sort: "new", q: "" };
+const view = { cat: "home", platform: "", list: "", sort: localStorage.sort || "dateNew", q: "" };
 const picked = new Set();
 
 const saveSettings = () => DB.put("meta", "settings", settings);
@@ -30,6 +30,7 @@ async function load() {
   settings.playlists ||= [];
   items = (await DB.all()).filter(i => !i.hidden);
   havePic = new Set(await DB.keys("thumbs"));
+  for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10));
   classify();
 }
 function classify() {
@@ -81,13 +82,13 @@ function render(keepPlace) {
 
   const home = view.cat === "home";
   shown = view.cat === "all" || home ? base : base.filter(i => i.cat === (view.cat === "none" ? null : view.cat));
-  const by = { new: (a, b) => b.order - a.order, old: (a, b) => a.order - b.order, date: (a, b) => (b.date || 0) - (a.date || 0) }[view.sort];
-  shown.sort(by);
+  // Tarihi bilinmeyenler iki yönde de sona kalır.
+  const dated = (a, b, dir) => !a.date - !b.date || dir * ((a.date || 0) - (b.date || 0)) || b.order - a.order;
+  shown.sort({ new: (a, b) => b.order - a.order, old: (a, b) => a.order - b.order, dateOld: (a, b) => dated(a, b, 1) }[view.sort] || ((a, b) => dated(a, b, -1)));
   $("viewName").textContent = home ? "Arşivin" : view.cat === "all" ? "Tüm gönderiler" : view.cat === "none" ? "Kategorisiz" : catName(view.cat);
   $("viewCount").textContent = num(shown.length) + " gönderi";
   $("heading").hidden = !items.length;
   $("selectAll").hidden = !shown.length || home;
-  $("sort").hidden = home;
   $("home").hidden = !home || !shown.length;
   $("grid").hidden = home;
   $("grid").classList.toggle("wide", view.platform === "youtube");
@@ -252,7 +253,8 @@ $("bulkRemove").onclick = async () => {
 let typing;
 $("q").oninput = e => { clearTimeout(typing); typing = setTimeout(() => { view.q = e.target.value; if (view.q && view.cat === "home") view.cat = "all"; render(); }, 180); };
 $("list").onchange = e => { view.list = e.target.value; render(); };
-$("sort").onchange = e => { view.sort = e.target.value; render(); };
+$("sort").value = view.sort;
+$("sort").onchange = e => { view.sort = localStorage.sort = e.target.value; if (view.cat === "home") view.cat = "all"; render(); scrollTo(0, 0); };
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
 
 /* ---------- Tarama penceresi ---------- */
@@ -270,7 +272,7 @@ async function renderSources() {
   }));
 }
 async function openScan() {
-  $("igUser").value = settings.igUser || ""; $("xUser").value = settings.xUser || "";
+  $("igUser").value = settings.igUser || "";
   await renderSources();
   if (!$("scanDlg").open) $("scanDlg").showModal();
 }
@@ -279,16 +281,21 @@ function readUser(id) {
   const v = $(id).value.trim().replace(/^https?:\/\/[^/]+\//, "").replace(/^@/, "").replace(/[/?].*$/, "");
   return /^[\w.]{1,30}$/.test(v) ? v : "";
 }
-for (const id of ["igUser", "xUser"]) $(id).onchange = () => { settings[id] = readUser(id); $(id).value = settings[id]; saveSettings(); };
+$("igUser").onchange = () => { settings.igUser = $("igUser").value = readUser("igUser"); saveSettings(); };
 async function scan(s, mode) {
   if (s.needs) {
     settings[s.needs] = readUser(s.needs);
     await saveSettings();
-    if (!settings[s.needs]) { $(s.needs).focus(); return toastIn(`Önce ${PLATFORMS[s.platform]} kullanıcı adını yaz.`); }
+    const el = $(s.needs);
+    if (!settings[s.needs]) {
+      el.setCustomValidity(`Önce ${PLATFORMS[s.platform]} kullanıcı adını yaz.`);
+      el.oninput = () => el.setCustomValidity("");
+      el.focus();
+      return el.reportValidity();
+    }
   }
   await browser.runtime.sendMessage({ type: "start", key: s.key, mode });
 }
-const toastIn = msg => { $(msg.includes("Instagram") ? "igUser" : "xUser").setCustomValidity(msg); const el = $(msg.includes("Instagram") ? "igUser" : "xUser"); el.reportValidity(); el.oninput = () => el.setCustomValidity(""); };
 $("plForm").onsubmit = async e => {
   e.preventDefault();
   const id = $("plUrl").value.match(/[?&]list=([\w-]+)/)?.[1];

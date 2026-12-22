@@ -25,9 +25,14 @@
       <option value="saved">Kaydedilenler</option>
     </select>
     <select id="sort" aria-label="Sıralama">
-      <option value="new">Önce son eklediklerin</option>
-      <option value="old">Önce en eskiler</option>
-      <option value="date">Paylaşım tarihine göre</option>
+      <optgroup label="Paylaşım tarihi">
+        <option value="dateNew">Yeniden eskiye</option>
+        <option value="dateOld">Eskiden yeniye</option>
+      </optgroup>
+      <optgroup label="Beğenme ve kaydetme sırası">
+        <option value="new">Son beğendiğin önce</option>
+        <option value="old">İlk beğendiğin önce</option>
+      </optgroup>
     </select>
   </header>
   <div id="update" class="notice" hidden><span id="updateText"></span><button id="updateBtn">Şimdi geç</button></div>
@@ -51,10 +56,7 @@
   <div class="dlgHead"><h2 id="scanTitle">Tara ve ekle</h2><button class="quiet" data-close>Kapat</button></div>
   <p>Bir sayfayı taratınca yeni sekmede açılır ve en eskiye doğru kendiliğinden kayar. Bitene kadar o sekmeyi açık ve görünür tut. O sitede giriş yapmış olman gerekir.</p>
   <p>Instagram beğenileri önce yazısız gelir. Açıklamaları sonra arka planda okunur ve kategorileri kendiliğinden dolar.</p>
-  <div class="users">
-    <label>Instagram kullanıcı adın <input id="igUser" autocomplete="off" spellcheck="false" placeholder="kullaniciadi"></label>
-    <label>X kullanıcı adın <input id="xUser" autocomplete="off" spellcheck="false" placeholder="kullaniciadi"></label>
-  </div>
+  <label>Instagram kullanıcı adın <input id="igUser" autocomplete="off" spellcheck="false" placeholder="kullaniciadi"></label>
   <div id="sources"></div>
   <form id="plForm"><label>YouTube oynatma listesi ekle <input id="plUrl" placeholder="Listenin adresini yapıştır"></label><button>Ekle</button></form>
   <section>

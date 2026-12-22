@@ -95,7 +95,12 @@ async function shrink(blob) {
 /* Tarama sekmesinin zaten indirdiği veriyi okur. Ek istek göndermez, sayfayı değiştirmez. */
 function wanted(scan, d) {
   const p = new URL(d.url).pathname;
-  if (scan.platform === "x") return d.type === "xmlhttprequest" && (scan.list === "liked" ? /\/graphql\/[^/]+\/Likes$/ : /\/graphql\/[^/]+\/Bookmark/).test(p);
+  if (scan.platform === "x") {
+    // Beğeniler ve yer işaretleri X'in aynı "Geçmiş" bölümünde: diğer sekmelerin verisi karışmasın.
+    const op = d.type === "xmlhttprequest" && p.match(/\/graphql\/[^/]+\/(\w+)$/)?.[1];
+    const [mine, other] = scan.list === "liked" ? [/like|history/i, /bookmark|video|article/i] : [/bookmark|history/i, /like|video|article/i];
+    return !!op && mine.test(op) && !other.test(op);
+  }
   if (scan.platform !== "instagram") return false;
   if (d.type === "main_frame") return new RegExp(scan.path).test(p);
   return scan.list === "saved" ? /graphql|\/api\/v1\/feed\/(saved|collection)/.test(p) : /wbloks|\/api\/v1\/feed\/liked/.test(p);

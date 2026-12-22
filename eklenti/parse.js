@@ -15,6 +15,13 @@ const Parse = (() => {
       return pk && /^\d{15,20}$/.test(pk) ? pk : null;
     } catch { return null; }
   }
+  // Instagram gönderi kodunun içinde yayınlanma anı da saklıdır; tarihi gelmeyen gönderide kullanılır.
+  function igDate(code) {
+    let n = 0n;
+    for (const c of code.slice(0, 11)) { const k = B64.indexOf(c); if (k < 0) return 0; n = n * 64n + BigInt(k); }
+    const ms = Number(n >> 23n) + 1314220021721;
+    return code.length >= 10 && ms < Date.now() ? ms : 0;
+  }
   const igItem = (code, extra) => ({ id: "instagram:" + code, platform: "instagram", url: `https://www.instagram.com/p/${code}/`, ...extra });
 
   function walk(o, visit, key = "") {
@@ -109,5 +116,5 @@ const Parse = (() => {
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, needsDetail, igItem, igCode, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, walk };
+  return { igEmbed, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, walk };
 })();
