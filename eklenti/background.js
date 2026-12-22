@@ -1,0 +1,273 @@
+"use strict";
+const APP = browser.runtime.getURL("app.html");
+const scans = new Map(); // sekme no -> süren tarama
+
+async function openApp() {
+  for (const w of browser.extension.getViews({ type: "tab" })) {
+    const t = await w.browser.tabs.getCurrent();
+    if (t) return browser.tabs.update(t.id, { active: true });
+  }
+  return browser.tabs.create({ url: APP });
+}
+browser.browserAction.onClicked.addListener(openApp);
+
+const notify = () => browser.runtime.sendMessage({ type: "changed" }).catch(() => {});
+
+async function startScan(key, mode) {
+  const settings = (await DB.get("meta", "settings")) || {};
+  const src = allSources(settings).find(s => s.key === key);
+  if (!src) throw new Error("Bilinmeyen kaynak");
+  for (const [id, s] of scans) if (s.key === key) { scans.delete(id); browser.tabs.remove(id).catch(() => {}); }
+  // Önce boş sekme: tarama kaydı hazır olmadan sayfa yüklenip ilk veri kaçmasın.
+  const tab = await browser.tabs.create({ url: "about:blank", active: true });
+  scans.set(tab.id, {
+    key, mode, platform: src.platform, list: src.list, playlist: src.playlist, path: src.path, url: src.url(settings),
+    start: Date.now(), idx: 0, seen: new Set(), added: 0, knownRun: 0, net: 0, limitedAt: 0, queue: Promise.resolve(),
+  });
+  await browser.tabs.update(tab.id, { url: scans.get(tab.id).url });
+}
+
+// Bulunanları sırayla kaydeder; sıra, sayfadaki sırayı korur.
+function save(scan, items, fromNet) {
+  const job = scan.queue.then(async () => {
+    if (fromNet) scan.net += items.length;
+    items = items.filter(i => fromNet || !i.weak || !scan.net);
+    if (!items.length) return;
+    const fresh = [];
+    for (const i of items) {
+      delete i.weak;
+      i.lists = [scan.list];
+      if (!scan.seen.has(i.id)) { scan.seen.add(i.id); fresh.push(i.id); i.order = scan.start - scan.idx++; }
+    }
+    const first = items.filter(i => fresh.includes(i.id)), again = items.filter(i => !fresh.includes(i.id));
+    const res = await DB.upsert(first, scan.mode === "full");
+    if (again.length) await DB.upsert(again, false);
+    for (const r of res) {
+      if (r.isNew) { scan.added++; scan.knownRun = 0; } else scan.knownRun++;
+    }
+    for (const i of items) if (i.platform === "instagram" && i.thumb) wantThumb(i.id, i.thumb);
+    notify();
+  });
+  scan.queue = job.catch(e => { scan.error = String(e.message || e); console.error(e); });
+  return scan.queue;
+}
+const progress = s => ({ found: s.seen.size, added: s.added, knownRun: s.knownRun, limitedAt: s.limitedAt, error: s.error });
+
+/* Instagram resim adresleri bir süre sonra geçersiz olur; küçük bir kopyası saklanır. */
+const thumbQueue = [];
+const thumbKnown = new Set();
+let thumbWorkers = 0, thumbNotice = null;
+function wantThumb(id, url) {
+  if (thumbKnown.has(id)) return;
+  thumbKnown.add(id);
+  thumbQueue.push([id, url]);
+  while (thumbWorkers < 3 && thumbWorkers < thumbQueue.length) thumbWorker();
+}
+async function thumbWorker() {
+  thumbWorkers++;
+  let job;
+  while ((job = thumbQueue.shift())) {
+    const [id, url] = job;
+    try {
+      if (await DB.get("thumbs", id)) continue;
+      const r = await fetch(url, { credentials: "omit" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const blob = await r.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("resim değil");
+      await DB.put("thumbs", id, await shrink(blob));
+    } catch (e) { thumbKnown.delete(id); console.warn("Küçük resim alınamadı:", id, e.message); }
+  }
+  thumbWorkers--;
+  thumbNotice ||= setTimeout(() => { thumbNotice = null; notify(); }, 15000);
+}
+async function shrink(blob) {
+  if (blob.size < 40000) return blob;
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, 400 / bmp.width);
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  const small = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8));
+  return small && small.size < blob.size ? small : blob;
+}
+
+/* Tarama sekmesinin zaten indirdiği veriyi okur. Ek istek göndermez, sayfayı değiştirmez. */
+function wanted(scan, d) {
+  const p = new URL(d.url).pathname;
+  if (scan.platform === "x") return d.type === "xmlhttprequest" && (scan.list === "liked" ? /\/graphql\/[^/]+\/Likes$/ : /\/graphql\/[^/]+\/Bookmark/).test(p);
+  if (scan.platform !== "instagram") return false;
+  if (d.type === "main_frame") return new RegExp(scan.path).test(p);
+  return scan.list === "saved" ? /graphql|\/api\/v1\/feed\/(saved|collection)/.test(p) : /wbloks|\/api\/v1\/feed\/liked/.test(p);
+}
+function read(scan, d, body) {
+  const json = s => { try { return JSON.parse(s.replace(/^for \(;;\);/, "")); } catch { return null; } };
+  if (scan.platform === "x") return Parse.xTimeline(json(body));
+  if (scan.list === "liked") return Parse.igLiked(body);
+  if (d.type !== "main_frame") {
+    return body.split("\n").flatMap(l => Parse.igSaved(json(l), /feed\/(saved|collection)/.test(d.url)));
+  }
+  const doc = new DOMParser().parseFromString(body, "text/html");
+  return [...doc.querySelectorAll('script[type="application/json"]')].flatMap(s => Parse.igSaved(json(s.textContent), false));
+}
+const FILTER = { urls: ["https://www.instagram.com/*", "https://x.com/*"], types: ["xmlhttprequest", "main_frame"] };
+browser.webRequest.onBeforeRequest.addListener(d => {
+  const scan = scans.get(d.tabId);
+  if (!scan || !wanted(scan, d)) return;
+  const f = browser.webRequest.filterResponseData(d.requestId);
+  const dec = new TextDecoder();
+  let body = "";
+  f.ondata = e => { f.write(e.data); body += dec.decode(e.data, { stream: true }); };
+  f.onstop = () => {
+    f.close();
+    try {
+      const items = read(scan, d, body + dec.decode());
+      if (items.length) save(scan, items, true);
+    } catch (e) { console.warn("Yanıt okunamadı:", e); }
+  };
+}, FILTER, ["blocking"]);
+browser.webRequest.onCompleted.addListener(d => {
+  const scan = scans.get(d.tabId);
+  if (scan && d.statusCode === 429) scan.limitedAt = Date.now();
+}, { urls: FILTER.urls.concat("https://www.youtube.com/*") });
+
+browser.tabs.onRemoved.addListener(async id => {
+  const s = scans.get(id);
+  if (!s) return;
+  scans.delete(id);
+  if (!s.finished) await record(s, "stopped");
+});
+
+async function record(scan, reason) {
+  await scan.queue;
+  const old = (await DB.get("meta", "scan:" + scan.key)) || {};
+  if (scan.platform === "instagram") readDetails();
+  await DB.put("meta", "scan:" + scan.key, {
+    last: Date.now(), found: scan.seen.size, added: scan.added, reason,
+    // Bir kez sona kadar gidildiyse sonraki taramalar yalnızca yenilere bakabilir.
+    fullDone: old.fullDone || (scan.mode === "full" && reason === "end" && scan.seen.size > 0),
+  });
+  notify();
+}
+
+/* Instagram açıklamaları. Beğeniler sayfası yazı vermediği için her gönderinin herkese açık
+   gömme sayfası tek tek okunur. Çerez gönderilmez, yani istekler hesapla ilişkili değildir.
+   Instagram bu sayfayı tarayıcılara boş yolladığından eklenti kendini kendi adıyla tanıtır. */
+const DETAIL = { min: 5000, max: 8000, back: 30 * 60e3, maxBack: 6 * 3600e3 };
+const AGENT = "Arsivim/1.1 (personal bookmark add-on)";
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+let reading = false, wake = null, askedAgain = false;
+
+async function detailState(change) {
+  const st = { ...((await DB.get("meta", "details")) || {}), ...change };
+  if (change) {
+    await DB.put("meta", "details", st);
+    browser.runtime.sendMessage({ type: "detail" }).catch(() => {});
+  }
+  return st;
+}
+async function fetchDetail(item) {
+  const code = item.id.slice("instagram:".length);
+  const r = await fetch(`https://www.instagram.com/p/${code}/embed/captioned/`, {
+    credentials: "omit", cache: "no-store", headers: { "User-Agent": AGENT }, signal: AbortSignal.timeout(20000),
+  });
+  if (r.status === 404 || r.status === 410) return { state: "gone" };
+  if (!r.ok) return { state: "blocked", after: Number(r.headers.get("retry-after")) * 1000 || 0 };
+  return Parse.igEmbed(await r.text());
+}
+async function readDetails() {
+  if (reading) { askedAgain = true; wake?.(); return; }
+  reading = true;
+  let queue = [], done = 0, odd = [], lonely = 0; // odd: tanınmayan sayfa dönen gönderiler
+  const giveUp = async () => { if (odd.length) await DB.patch(odd.map(i => i.id), { detail: "gone" }); odd = []; };
+  const rest = async (why, after = 0) => {
+    const st = await detailState();
+    const back = why === "offline" ? 0 : Math.min((st.back || DETAIL.back / 2) * 2, DETAIL.maxBack);
+    await detailState({ back, until: Date.now() + (why === "offline" ? 5 * 60e3 : Math.max(back, after)), why });
+  };
+  try {
+    for (;;) {
+      const st = await detailState();
+      if (st.paused) break;
+      const wait = (st.until || 0) - Date.now();
+      if (wait > 0 || [...scans.values()].some(s => s.platform === "instagram" && !s.finished)) {
+        await Promise.race([sleep(Math.min(Math.max(wait, 10000), 60000)), new Promise(ok => { wake = ok; })]);
+        wake = null;
+        continue;
+      }
+      if (!queue.length) {
+        askedAgain = false;
+        queue = (await DB.all()).filter(i => Parse.needsDetail(i) && !odd.some(o => o.id === i.id)).sort((a, b) => b.order - a.order).slice(0, 200);
+        if (!queue.length) {
+          if (odd.length) {
+            if (++lonely >= 3) await giveUp(); else { odd = []; await rest("unknown"); }
+            continue;
+          }
+          if (askedAgain) continue;
+          break;
+        }
+      }
+      const item = queue.shift();
+      let d;
+      try { d = await fetchDetail(item); } catch (e) { console.warn("Açıklama okunamadı:", e.message); d = { state: "offline" }; }
+      if (d.state === "ok" || d.state === "gone") {
+        await giveUp(); // diğerleri okunabildiğine göre sorun o gönderilerdeydi
+        if (st.back) await detailState({ back: 0, until: 0 });
+        const now = await DB.get("items", item.id);
+        const change = { detail: d.state };
+        if (d.author) change.author = d.author;
+        if (d.text) Object.assign(change, { text: d.text, rich: true });
+        if (d.thumb && !now?.thumb) change.thumb = d.thumb;
+        await DB.patch([item.id], change);
+        if (d.thumb) wantThumb(item.id, d.thumb);
+        browser.runtime.sendMessage({ type: "detail" }).catch(() => {});
+        if (++done % 10 === 0) notify();
+      } else {
+        // Tek bir tuhaf sayfa atlanır; art arda gelirse Instagram ara istiyor demektir.
+        if (d.state === "unknown") odd.push(item); else queue.unshift(item);
+        if (d.state !== "unknown" || odd.length >= 3) { queue.unshift(...odd); odd = []; await rest(d.state, d.after); }
+      }
+      await sleep(DETAIL.min + Math.random() * (DETAIL.max - DETAIL.min));
+    }
+  } catch (e) { console.error(e); }
+  reading = false;
+  if (done) notify();
+}
+readDetails();
+
+/* Yeni sürüm: süren taramayı kesmesin diye Firefox'un indirdiği güncelleme burada bekletilir.
+   Arayüz kapalıysa hemen, açıksa düğmeye basınca, hiçbiri olmazsa Firefox yeniden açılınca geçilir. */
+let newVersion = "";
+const scanning = () => [...scans.values()].some(s => !s.finished);
+browser.runtime.onUpdateAvailable.addListener(d => {
+  newVersion = d.version;
+  if (!scanning() && !browser.extension.getViews({ type: "tab" }).length) return browser.runtime.reload();
+  browser.runtime.sendMessage({ type: "update" }).catch(() => {});
+});
+browser.runtime.onInstalled.addListener(async () => {
+  if (!(await DB.get("meta", "reopen"))) return;
+  await DB.put("meta", "reopen", false);
+  openApp();
+});
+
+browser.runtime.onMessage.addListener(async (m, sender) => {
+  if (m.type === "newVersion") return newVersion;
+  if (m.type === "applyUpdate") {
+    if (scanning()) return "scanning";
+    await DB.put("meta", "reopen", true);
+    return void browser.runtime.reload();
+  }
+  if (m.type === "details") { if ("paused" in m) await detailState({ paused: m.paused }); return void readDetails(); }
+  if (m.type === "start") return startScan(m.key, m.mode);
+  if (m.type === "openApp") return void openApp();
+  const scan = sender.tab && scans.get(sender.tab.id);
+  if (m.type === "hello") {
+    if (!scan || scan.finished) return null;
+    const { mode, platform, list, playlist, path } = scan;
+    return { mode, platform, list, playlist, path };
+  }
+  if (!scan) return null;
+  if (m.type === "items") { await save(scan, m.items, false); return progress(scan); }
+  if (m.type === "back") return void browser.tabs.update(sender.tab.id, { url: scan.url });
+  if (m.type === "finish") { scan.finished = true; await record(scan, m.reason); return progress(scan); }
+});

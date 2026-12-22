@@ -1,0 +1,92 @@
+"use strict";
+// Tüm veriler Firefox'un bu eklentiye ayırdığı yerel veritabanında durur.
+const DB = (() => {
+  let opening;
+  const wrap = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const done = tx => new Promise((ok, no) => {
+    tx.oncomplete = () => ok();
+    tx.onerror = tx.onabort = () => no(tx.error || new Error("Veritabanı işlemi tamamlanamadı"));
+  });
+  function open() {
+    return opening ||= new Promise((ok, no) => {
+      const r = indexedDB.open("arsivim", 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore("items", { keyPath: "id" });
+        r.result.createObjectStore("thumbs");
+        r.result.createObjectStore("meta");
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => { opening = null; no(r.error); };
+    });
+  }
+
+  function merge(old, inc) {
+    const it = { ...old };
+    // "rich": metin platformun kendi verisinden geldi, sayfadan okunandan daha güvenilir.
+    if (inc.text && (!it.text || (inc.rich && !it.rich) || (!!inc.rich === !!it.rich && inc.text.length > it.text.length))) {
+      it.text = inc.text;
+      if (inc.rich) it.rich = true;
+    }
+    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail"]) if (!it[k] && inc[k]) it[k] = inc[k];
+    if (inc.lists) it.lists = [...new Set([...it.lists, ...inc.lists])];
+    return it;
+  }
+
+  // Dönen dizi: her kayıt için { id, isNew } (isNew: bu listede ilk kez görülüyor)
+  async function upsert(batch, reorder) {
+    const tx = (await open()).transaction("items", "readwrite");
+    const finished = done(tx);
+    const st = tx.objectStore("items");
+    const out = [];
+    for (const inc of batch) {
+      const old = await wrap(st.get(inc.id));
+      const isNew = !old || inc.lists.some(l => !old.lists.includes(l));
+      let it;
+      if (old) {
+        it = merge(old, inc);
+        if (inc.likedAt) it.order = inc.likedAt;
+        else if (reorder && !it.likedAt) it.order = inc.order;
+      } else {
+        it = { text: "", author: "", ...inc, order: inc.likedAt || inc.order || Date.now(), addedAt: Date.now() };
+      }
+      st.put(it);
+      out.push({ id: inc.id, isNew });
+    }
+    await finished;
+    return out;
+  }
+
+  async function patch(ids, change) {
+    const tx = (await open()).transaction("items", "readwrite");
+    const finished = done(tx);
+    const st = tx.objectStore("items");
+    for (const id of ids) {
+      const it = await wrap(st.get(id));
+      if (it) st.put({ ...it, ...change });
+    }
+    await finished;
+  }
+
+  async function get(store, key) { return wrap((await open()).transaction(store).objectStore(store).get(key)); }
+  async function put(store, key, val) {
+    const tx = (await open()).transaction(store, "readwrite");
+    const finished = done(tx);
+    if (store === "items") tx.objectStore(store).put(val); else tx.objectStore(store).put(val, key);
+    await finished;
+  }
+  async function putItems(items) {
+    const tx = (await open()).transaction("items", "readwrite");
+    const finished = done(tx);
+    for (const it of items) tx.objectStore("items").put(it);
+    await finished;
+  }
+  async function all() { return wrap((await open()).transaction("items").objectStore("items").getAll()); }
+  async function keys(store) { return wrap((await open()).transaction(store).objectStore(store).getAllKeys()); }
+  async function scans() {
+    const st = (await open()).transaction("meta").objectStore("meta");
+    const range = IDBKeyRange.bound("scan:", "scan:\uffff");
+    const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
+    return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
+  }
+  return { upsert, patch, get, put, putItems, all, keys, scans, merge };
+})();

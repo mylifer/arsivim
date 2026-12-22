@@ -1,0 +1,77 @@
+// Eklentiyi Mozilla'ya imzalatır ve yayin/ klasörüne imzalı dosyayla güncelleme bilgisini koyar.
+// AMO_KEY ve AMO_SECRET, GitHub'daki gizli ayarlardan gelir.
+import { createHmac, createHash, randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, appendFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const { AMO_KEY, AMO_SECRET, GITHUB_REPOSITORY, GITHUB_OUTPUT, AMO_BASE = "https://addons.mozilla.org", WAIT_MINUTES = "30", POLL_SECONDS = "15" } = process.env;
+if (!AMO_KEY || !AMO_SECRET) {
+  console.log(`::warning::${[!AMO_KEY && "AMO_KEY", !AMO_SECRET && "AMO_SECRET"].filter(Boolean).join(" ve ")} eksik. GitHub'da Settings > Secrets and variables > Actions altına eklenmeli.`);
+  process.exit(0);
+}
+const { version, browser_specific_settings: { gecko } } = JSON.parse(readFileSync("eklenti/manifest.json", "utf8"));
+const sleep = () => new Promise(ok => setTimeout(ok, POLL_SECONDS * 1000));
+function fail(msg) { console.log("::error::" + msg.replace(/\s+/g, " ")); process.exit(1); }
+
+function auth() {
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ iss: AMO_KEY, jti: randomUUID(), iat: now, exp: now + 120 });
+  return "JWT " + head + "." + createHmac("sha256", AMO_SECRET).update(head).digest("base64url");
+}
+async function api(method, path, body) {
+  const json = body && !(body instanceof FormData);
+  const r = await fetch(`${AMO_BASE}/api/v5/addons/${path}`, {
+    method, headers: { Authorization: auth(), ...(json && { "Content-Type": "application/json" }) }, body: json ? JSON.stringify(body) : body,
+  });
+  if (r.status === 404 && method === "GET") return null;
+  const text = await r.text();
+  if (r.status === 401 || r.status === 403) fail(`Mozilla anahtarı kabul etmedi (${r.status}): ${text.slice(0, 300)}`);
+  if (!r.ok) fail(`Mozilla isteği geri çevirdi (${r.status}): ${text.slice(0, 1500)}`);
+  return JSON.parse(text);
+}
+
+const versionPath = `addon/${encodeURIComponent(gecko.id)}/versions/v${version}/`;
+const deadline = Date.now() + WAIT_MINUTES * 60000;
+let sent = await api("GET", versionPath);
+if (!sent) {
+  rmSync("eklenti.zip", { force: true });
+  execFileSync("zip", ["-qr", "../eklenti.zip", ".", "-x", ".*"], { cwd: "eklenti" });
+  const form = new FormData();
+  form.set("channel", "unlisted");
+  form.set("upload", new Blob([readFileSync("eklenti.zip")]), "eklenti.zip");
+  let up = await api("POST", "upload/", form);
+  while (!up.processed) {
+    if (Date.now() > deadline) fail("Mozilla'nın denetimi bitmedi. Daha sonra yeniden çalıştır.");
+    await sleep();
+    up = await api("GET", `upload/${up.uuid}/`);
+  }
+  if (!up.valid) fail("Denetimden geçmedi: " + JSON.stringify((up.validation?.messages || []).filter(m => m.type === "error").map(m => m.message)));
+  await api("PUT", `addon/${encodeURIComponent(gecko.id)}/`, { version: {
+    upload: up.uuid,
+    approval_notes: "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X and YouTube while the user scans them, and stores the posts locally in IndexedDB. Nothing is sent to any server. No build step: the submitted files are the source.",
+  } });
+  console.log(`${version} imza için gönderildi.`);
+}
+// İmza çoğunlukla dakikalar içinde gelir; Mozilla elle incelemeye alırsa günlük çalışma sonra devralır.
+while (true) {
+  sent = await api("GET", versionPath);
+  const status = sent?.file?.status;
+  if (status === "public") break;
+  if (status === "disabled") fail("Mozilla bu sürümü reddetti. Ayrıntı e-postanda ve " + sent.edit_url + " adresinde.");
+  if (Date.now() > deadline) { console.log("::warning::Mozilla henüz imzalamadı. Yarınki çalışma kendiliğinden yeniden bakacak."); process.exit(0); }
+  await sleep();
+}
+const file = await fetch(sent.file.url, { headers: { Authorization: auth() } });
+if (!file.ok) fail("İmzalı dosya indirilemedi: " + file.status);
+const xpi = Buffer.from(await file.arrayBuffer());
+const hash = "sha256:" + createHash("sha256").update(xpi).digest("hex");
+if (sent.file.hash?.startsWith("sha256:") && sent.file.hash !== hash) fail("İnen dosya Mozilla'nın bildirdiğiyle aynı değil.");
+mkdirSync("yayin", { recursive: true });
+writeFileSync("yayin/arsivim.xpi", xpi);
+writeFileSync("yayin/updates.json", JSON.stringify({ addons: { [gecko.id]: { updates: [{
+  version, update_hash: hash,
+  update_link: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/arsivim.xpi`,
+  applications: { gecko: { strict_min_version: gecko.strict_min_version } },
+}] } } }, null, 2));
+if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, "hazir=1\n");
+console.log(`${version} imzalandı.`);

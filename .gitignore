@@ -1,0 +1,5 @@
+# Kişisel arşiv ve üretilen dosyalar depoya girmez
+*yedek*.json
+*.zip
+*.xpi
+yayin/

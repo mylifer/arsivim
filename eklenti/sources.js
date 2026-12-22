@@ -1,0 +1,24 @@
+"use strict";
+// Taranabilecek sayfalar. "needs" alanı, adresi kurmak için gereken kullanıcı adını belirtir.
+const SOURCES = [
+  { key: "ig-saved", platform: "instagram", list: "saved", label: "Kaydedilenler", needs: "igUser",
+    url: s => `https://www.instagram.com/${s.igUser}/saved/all-posts/`, path: "^/[^/]+/saved/" },
+  { key: "ig-liked", platform: "instagram", list: "liked", label: "Beğeniler",
+    url: () => "https://www.instagram.com/your_activity/interactions/likes/", path: "^/your_activity/interactions/likes" },
+  { key: "x-liked", platform: "x", list: "liked", label: "Beğeniler", needs: "xUser",
+    url: s => `https://x.com/${s.xUser}/likes`, path: "^/[^/]+/likes" },
+  { key: "x-saved", platform: "x", list: "saved", label: "Yer işaretleri",
+    url: () => "https://x.com/i/bookmarks", path: "^/i/bookmarks" },
+  { key: "yt-liked", platform: "youtube", list: "liked", label: "Beğenilen videolar", playlist: "LL",
+    url: () => "https://www.youtube.com/playlist?list=LL", path: "^/playlist" },
+  { key: "yt-saved", platform: "youtube", list: "saved", label: "Daha sonra izle", playlist: "WL",
+    url: () => "https://www.youtube.com/playlist?list=WL", path: "^/playlist" },
+];
+
+// Kullanıcının eklediği YouTube oynatma listeleri de birer kaynaktır.
+function allSources(settings) {
+  return SOURCES.concat((settings.playlists || []).map(p => ({
+    key: "yt-pl-" + p.id, platform: "youtube", list: "saved", label: p.name, playlist: p.id, custom: true,
+    url: () => "https://www.youtube.com/playlist?list=" + encodeURIComponent(p.id), path: "^/playlist",
+  })));
+}

@@ -1,0 +1,39 @@
+name: İmzala ve yayınla
+on:
+  push:
+    branches: [main]
+    paths: ["eklenti/**", yayinla.mjs, .github/workflows/yayinla.yml]
+  schedule:
+    - cron: "23 5 * * *" # Mozilla'nın imzası geciktiyse tamamlar
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: yayinla
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: surum
+        name: Bu sürüm yayınlanmış mı?
+        run: |
+          v="v$(jq -r .version eklenti/manifest.json)"
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v zaten yayında."; else echo "yeni=1" >> "$GITHUB_OUTPUT"; fi
+      - id: imza
+        name: Mozilla'ya imzalat
+        if: steps.surum.outputs.yeni
+        env:
+          AMO_KEY: ${{ secrets.AMO_KEY }}
+          AMO_SECRET: ${{ secrets.AMO_SECRET }}
+        run: node yayinla.mjs
+      - name: Yayınla
+        if: steps.imza.outputs.hazir
+        env:
+          V: ${{ steps.surum.outputs.v }}
+        run: gh release create "$V" yayin/arsivim.xpi yayin/updates.json --target "$GITHUB_SHA" --title "Arşivim ${V#v}" --notes "İlk kurulumda arsivim.xpi dosyasını indirip Firefox penceresine sürükle. Sonraki sürümleri Firefox kendiliğinden alır."
