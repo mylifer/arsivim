@@ -22,7 +22,7 @@ async function startScan(key, mode) {
   const tab = await browser.tabs.create({ url: "about:blank", active: true });
   scans.set(tab.id, {
     key, mode, platform: src.platform, list: src.list, playlist: src.playlist, path: src.path, url: src.url(settings),
-    start: Date.now(), idx: 0, seen: new Set(), added: 0, knownRun: 0, net: 0, limitedAt: 0, queue: Promise.resolve(),
+    start: Date.now(), idx: 0, seen: new Set(), added: 0, knownRun: 0, net: 0, ops: new Set(), limitedAt: 0, queue: Promise.resolve(),
   });
   await browser.tabs.update(tab.id, { url: scans.get(tab.id).url });
 }
@@ -98,6 +98,7 @@ function wanted(scan, d) {
   if (scan.platform === "x") {
     // Beğeniler ve yer işaretleri X'in aynı "Geçmiş" bölümünde: diğer sekmelerin verisi karışmasın.
     const op = d.type === "xmlhttprequest" && p.match(/\/graphql\/[^/]+\/(\w+)$/)?.[1];
+    if (op) scan.ops.add(op);
     const [mine, other] = scan.list === "liked" ? [/like|history/i, /bookmark|video|article/i] : [/bookmark|history/i, /like|video|article/i];
     return !!op && mine.test(op) && !other.test(op);
   }
@@ -107,7 +108,10 @@ function wanted(scan, d) {
 }
 function read(scan, d, body) {
   const json = s => { try { return JSON.parse(s.replace(/^for \(;;\);/, "")); } catch { return null; } };
-  if (scan.platform === "x") return Parse.xTimeline(json(body));
+  if (scan.platform === "x") {
+    const whole = json(body);
+    return Parse.xTimeline(whole || body.split("\n").map(json).filter(Boolean));
+  }
   if (scan.list === "liked") return Parse.igLiked(body);
   if (d.type !== "main_frame") {
     return body.split("\n").flatMap(l => Parse.igSaved(json(l), /feed\/(saved|collection)/.test(d.url)));
@@ -115,7 +119,7 @@ function read(scan, d, body) {
   const doc = new DOMParser().parseFromString(body, "text/html");
   return [...doc.querySelectorAll('script[type="application/json"]')].flatMap(s => Parse.igSaved(json(s.textContent), false));
 }
-const FILTER = { urls: ["https://www.instagram.com/*", "https://x.com/*"], types: ["xmlhttprequest", "main_frame"] };
+const FILTER = { urls: ["https://www.instagram.com/*", "https://x.com/*", "https://api.x.com/*"], types: ["xmlhttprequest", "main_frame"] };
 browser.webRequest.onBeforeRequest.addListener(d => {
   const scan = scans.get(d.tabId);
   if (!scan || !wanted(scan, d)) return;
@@ -274,5 +278,8 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (!scan) return null;
   if (m.type === "items") { await save(scan, m.items, false); return progress(scan); }
   if (m.type === "back") return void browser.tabs.update(sender.tab.id, { url: scan.url });
-  if (m.type === "finish") { scan.finished = true; await record(scan, m.reason); return progress(scan); }
+  if (m.type === "finish") { scan.finished = true; await record(scan, m.reason);
+    const api = await browser.permissions.contains({ origins: ["https://api.x.com/*"] });
+    return { ...progress(scan), version: browser.runtime.getManifest().version, api: api ? "izin var" : "izin yok", ops: [...scan.ops].slice(0, 6).join(" ") };
+  }
 });

@@ -68,19 +68,20 @@ const Parse = (() => {
     const out = [];
     walk(json, o => {
       if (!o.tweet_results) return false;
-      if (o.promotedMetadata) return true;
+      if (o.promotedMetadata || o.promoted_metadata) return true;
+      // X'in eski sitesi gönderiyi "legacy" altında, 2026'daki yeni sitesi "details" altında verir.
       const r = o.tweet_results.result?.tweet || o.tweet_results.result;
-      const l = r?.legacy;
-      if (!r?.rest_id || !l) return true;
+      const l = r?.legacy || {}, n = r?.details;
+      if (!r?.rest_id || !(n || l.full_text !== undefined)) return true;
       const u = r.core?.user_results?.result || {};
       const author = u.core?.screen_name || u.legacy?.screen_name || "";
-      const media = (l.extended_entities || l.entities)?.media?.[0];
-      let text = r.note_tweet?.note_tweet_results?.result?.text || l.full_text || "";
-      for (const e of l.entities?.urls || []) if (e.expanded_url) text = text.split(e.url).join(e.expanded_url);
+      const media = (n ? r.media_entities2 : (l.extended_entities || l.entities)?.media)?.[0];
+      let text = r.note_tweet?.note_tweet_results?.result?.text || n?.full_text || l.full_text || "";
+      for (const e of (n ? r.url_entities : l.entities?.urls) || []) if (e.url && e.expanded_url) text = text.split(e.url).join(e.expanded_url);
       out.push(xItem(r.rest_id, {
         text: entities(text.replace(/\s*https:\/\/t\.co\/\w+\s*$/, "")), rich: true,
         author, authorName: u.core?.name || u.legacy?.name || "",
-        date: Date.parse(l.created_at) || 0, thumb: media?.media_url_https || "",
+        date: n?.created_at_ms || Date.parse(l.created_at) || xDate(r.rest_id), thumb: media?.media_url_https || "",
         kind: media ? (media.type === "photo" ? "photo" : "video") : "text",
       }));
       return true;

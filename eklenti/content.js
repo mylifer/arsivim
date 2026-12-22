@@ -48,15 +48,19 @@
     },
     x() {
       const out = [];
-      for (const t of document.querySelectorAll('article[data-testid="tweet"]')) {
-        const time = t.querySelector('a[href*="/status/"] time');
-        const m = time?.closest("a").getAttribute("href").match(/([^/]+)\/status\/(\d+)/);
-        if (!m) continue; // reklamların tarihi olmaz
-        const img = t.querySelector('[data-testid="tweetPhoto"] img');
-        const vid = t.querySelector("video[poster]");
+      for (const t of document.querySelectorAll("article")) {
+        if (t.parentElement.closest('article, [data-slot="embedded-tweet-frame"]')) continue; // alıntılanan gönderi
+        const own = sel => [...t.querySelectorAll(sel)].find(e => !e.closest('[data-slot="embedded-tweet-frame"]'));
+        const old = t.dataset.testid === "tweet";
+        const path = old ? own('a[href*="/status/"] time')?.closest("a").getAttribute("href") // reklamların tarihi olmaz
+          : t.closest("[data-href]")?.dataset.href || own('a[href*="/status/"]')?.getAttribute("href");
+        const m = path?.match(/^(?:https:\/\/x\.com)?\/(\w+)\/status\/(\d+)/);
+        if (!m) continue;
+        const img = own('[data-testid="tweetPhoto"] img, img[src*="twimg.com/media/"], img[src*="video_thumb"]');
+        const vid = own("video[poster]");
         out.push(Parse.xItem(m[2], {
-          author: m[1], authorName: txt(t.querySelector('[data-testid="User-Name"] a')), text: txt(t.querySelector('[data-testid="tweetText"]')),
-          date: Date.parse(time.dateTime) || 0, thumb: vid?.poster || img?.src || "", kind: vid ? "video" : img ? "photo" : "text",
+          author: m[1], authorName: txt(own('[data-testid="User-Name"] a')), text: txt(own('[data-testid="tweetText"], [lang]')),
+          date: Parse.xDate(m[2]), thumb: vid?.poster || img?.src || "", kind: vid ? "video" : img ? "photo" : "text",
         }));
       }
       return out;
@@ -145,7 +149,7 @@
         lastSize = s.scrollHeight; lastFound = p.found; lastChange = Date.now();
       }
       const idle = Date.now() - lastChange;
-      if (idle > (busy() ? 75000 : 20000)) { reason = busy() ? "stuck" : "end"; break; }
+      if (idle > (busy() ? 75000 : scan.platform === "x" ? 40000 : 20000)) { reason = busy() ? "stuck" : "end"; break; }
       if (bottom) {
         // Bazı sayfalar yeni içeriği ancak biraz yukarı çıkıp inince yükler.
         if (idle > 5000 && nudge++ % 4 === 0) { s.scrollTop -= 500; await sleep(400); }
@@ -167,5 +171,8 @@
     blocked: ["Site daha fazlasını göstermedi", "Birkaç saat sonra yeniden dene. "], error: ["Bir sorun çıktı", "Buraya kadar bulunanlar kaydedildi. " + (p?.error || "") + " "],
     empty: ["Hiç gönderi bulunamadı", "Giriş yaptığından ve bu sayfada gönderi göründüğünden emin ol. "],
   }[reason];
-  show(messages[0], messages[1] + (reason === "empty" ? "" : count()), "Arşivime dön", () => browser.runtime.sendMessage({ type: "openApp" }));
+  // Site yapısını değiştirdiğinde nedeni ekran görüntüsünden anlaşılsın; kişisel bilgi içermez.
+  const n = sel => document.querySelectorAll(sel).length;
+  const clue = reason !== "empty" ? "" : `Tanı: ${[scan.platform + " " + scan.list, p?.version, n("article"), n("[data-href]"), n('a[href*="/status/"]'), n('[data-testid="tweet"]'), p?.api, p?.ops || "istek yok"].join(" / ")}`;
+  show(messages[0], messages[1] + (clue || count()), "Arşivime dön", () => browser.runtime.sendMessage({ type: "openApp" }));
 })();

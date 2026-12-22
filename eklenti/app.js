@@ -283,6 +283,8 @@ function readUser(id) {
 }
 $("igUser").onchange = () => { settings.igUser = $("igUser").value = readUser("igUser"); saveSettings(); };
 async function scan(s, mode) {
+  // X yeni sitesinde veriyi bu adresten alır. İzin verilmezse sayfada görünen kısım okunur.
+  if (s.platform === "x") await browser.permissions.request({ origins: ["https://api.x.com/*"] }).catch(() => {});
   if (s.needs) {
     settings[s.needs] = readUser(s.needs);
     await saveSettings();
