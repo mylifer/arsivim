@@ -1,12 +1,13 @@
 // Verinin arayüzdeki tek kopyası. Kalıcı olan her şey DB'ye (Firefox'un yerel veritabanı) yazılır.
 import { useSyncExternalStore } from "react"
 import { toast } from "sonner"
+import { recipeOf } from "./recipe"
 
 export type Platform = "instagram" | "youtube" | "x"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; manualCat?: string
+  detail?: string; hidden?: boolean; gone?: number; checked?: number; manualCat?: string
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer"; words?: string[]; maybe?: string | null
@@ -15,19 +16,21 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean
 }
+export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
-export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" } | { kind: "cat" | "col"; id: string }
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" } | { kind: "cat" | "col"; id: string }
 export type Look = "kitaplik" | "sinema"
-export type Panel = null | "scan" | "cats" | "review"
+export type Panel = null | "scan" | "cats" | "review" | "settings"
 
 export type State = {
   ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>; live: Live[]
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
-  look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string
+  look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   open: string | null; picked: Set<string>; panel: Panel
 }
 
@@ -40,7 +43,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {}, live: [],
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
-  sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null,
+  sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null,
 }
 const subs = new Set<() => void>()
 export const now = () => state
@@ -138,10 +141,26 @@ export function inNav(i: Item, n: Nav) {
     case "notes": return !!i.note
     case "unsure": return !!i.maybe
     case "none": return !i.cat && !i.maybe
+    case "recipes": return !!recipeOf(i)
+    case "gone": return !!i.gone
+    case "twice": return twins(state.items).has(i.id)
     case "cat": return i.cat === n.id
     case "col": return !!i.cols?.includes(n.id)
     default: return true
   }
+}
+/** Aynı platformda, aynı yazıyla birden çok kez paylaşılmış gönderiler. */
+let twinOf: { items: Item[]; ids: Set<string> } | null = null
+export function twins(items: Item[]) {
+  if (twinOf?.items === items) return twinOf.ids
+  const by = new Map<string, string[]>()
+  for (const i of items) {
+    if (i.text.length < 40) continue
+    const k = i.platform + i.text.replace(/\s+/g, " ").trim()
+    by.set(k, [...(by.get(k) || []), i.id])
+  }
+  twinOf = { items, ids: new Set([...by.values()].filter(x => x.length > 1).flat()) }
+  return twinOf.ids
 }
 export function navName(n: Nav) {
   switch (n.kind) {
@@ -150,17 +169,65 @@ export function navName(n: Nav) {
     case "notes": return "Notlarım"
     case "unsure": return "Emin olamadıklarım"
     case "none": return "Kategorisiz"
+    case "recipes": return "Tarifler"
+    case "gone": return "Silinen ya da gizlenen"
+    case "twice": return "Tekrarlar"
+    case "stats": return "İstatistikler"
     case "cat": return catName(n.id)
     case "col": return colName(n.id)
     default: return "Tüm gönderiler"
   }
 }
+/* Aranan kelime arşivde hiç geçmiyorsa ona en yakın yazılan kelimeler aranır ("kapadokia" > "kapadokya"). */
+let vocab: { n: number; words: Map<string, number> } | null = null
+const near = new Map<string, string[]>()
+function distance(a: string, b: string, max: number) {
+  let p2: number[] = [], p = Array.from({ length: b.length + 1 }, (_, n) => n)
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]
+    for (let j = 1; j <= b.length; j++) {
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + +(a[i - 1] !== b[j - 1]))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1)
+    }
+    if (Math.min(...c) > max) return max + 1
+    p2 = p; p = c
+  }
+  return p[b.length]
+}
+function closest(w: string, items: Item[]) {
+  if (w.length < 4 || items.some(i => hay(i).includes(w))) return [w]
+  if (vocab?.n !== items.length) {
+    vocab = { n: items.length, words: new Map() }
+    near.clear()
+    for (const i of items) for (const x of new Set(hay(i).split(" "))) if (x.length > 3 && x.length < 25) vocab.words.set(x, (vocab.words.get(x) || 0) + 1)
+  }
+  if (!near.has(w)) {
+    const max = w.length < 8 ? 1 : 2
+    let best = max + 1, out: string[] = []
+    // Türkçe ekler sonda olduğu için kelimenin başı da karşılaştırılır ("kapadokia" ile "kapadokyada").
+    for (const x of vocab.words.keys()) {
+      if (x.length < w.length - max) continue
+      const k = Math.min(...[-1, 0, 1].map(e => distance(w, x.slice(0, w.length + e), max)))
+      if (k < best) { best = k; out = [] }
+      if (k === best && k <= max) out.push(x)
+    }
+    near.set(w, out.length ? out.sort((a, b) => vocab!.words.get(b)! - vocab!.words.get(a)!).slice(0, 30) : [w])
+  }
+  return near.get(w)!
+}
+const plain = (q: string) => Cat.norm(q.replace(/#\S+/g, " ")).split(" ").filter(Boolean)
+/** Yazım hatası düzeltildiyse onun yerine aranan kelime. */
+export function corrected(s: State) {
+  const words = plain(s.q), out = words.map(w => closest(w, s.items)[0])
+  return out.join(" ") === words.join(" ") ? "" : out.join(" ")
+}
 export function filtered(s: State) {
-  const words = Cat.norm(s.q.replace(/#\S+/g, " ")).split(" ").filter(Boolean)
+  const words = plain(s.q).map(w => closest(w, s.items))
   const tags = [...s.q.matchAll(/#(\S+)/g)].map(m => Cat.norm(m[1]))
   return s.items.filter(i =>
     (!s.platform || i.platform === s.platform) && (!s.list || i.lists.includes(s.list)) &&
-    words.every(w => hay(i).includes(w)) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
+    (!s.year || (!!i.date && new Date(i.date).getFullYear() === s.year)) &&
+    words.every(alt => alt.some(w => hay(i).includes(w))) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
 }
 export function sorted(list: Item[], sort: string) {
   // Tarihi bilinmeyenler iki yönde de sona kalır.
@@ -251,6 +318,8 @@ export async function importFile(f: File) {
     }))
     const b = defaults(r.backup.settings), mine = state.settings.collections.filter(c => !b.collections.some(x => x.id === c.id))
     await saveSettings({ ...b, collections: [...b.collections, ...mine] })
+    const old = await DB.scans()
+    for (const [k, v] of Object.entries(r.backup.scans || {})) if (!old[k]) await DB.put("meta", "scan:" + k, v)
     return `Yedek geri yüklendi: ${num(r.backup.items.length)} gönderi.`
   }
   let added = 0
@@ -260,10 +329,28 @@ export async function importFile(f: File) {
   return `${f.name}: ${num(r.items.length)} gönderi bulundu, ${num(added)} tanesi yeni.`
 }
 export async function backup() {
-  const blob = new Blob([JSON.stringify({ arsivim: 1, settings: state.settings, items: await DB.all() })], { type: "application/json" })
+  const blob = new Blob([JSON.stringify({ arsivim: 1, settings: state.settings, scans: await DB.scans(), items: await DB.all() })], { type: "application/json" })
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `arsivim-yedek-${new Date().toISOString().slice(0, 10)}.json` })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+
+export const loadSaved = async () => set({ saved: (await DB.get("meta", "backup")) || {} })
+
+/* ---------- Kendiliğinden güncelleme ---------- */
+export const autoDays = (s: Settings) => s.autoDays ?? 3
+async function autoUpdate() {
+  const days = autoDays(state.settings), at = (await DB.get("meta", "autoAt")) || 0
+  if (!days || state.live.length || document.hidden || Date.now() - at < 20 * 3600e3) return
+  // Yalnızca bir kez sonuna kadar gidilmiş sayfalar: onlarda yenilere bakmak birkaç dakika sürer.
+  const keys = allSources(state.settings).filter(x => state.scans[x.key]?.fullDone && Date.now() - state.scans[x.key].last > days * 864e5).map(x => x.key)
+  if (!keys.length) return
+  toast("Yeni beğenilerine bakılacak", {
+    id: "auto", duration: 10000, description: `${keys.length} sayfa birkaç dakikalığına bir sekmede açılır, bitince buraya dönülür.`,
+    action: { label: "Şimdi değil", onClick: () => DB.put("meta", "autoAt", Date.now()) },
+    onDismiss: () => DB.put("meta", "autoAt", Date.now()),
+    onAutoClose: () => { if (!state.live.length) browser.runtime.sendMessage({ type: "start", keys, auto: true }) },
+  })
 }
 
 /* ---------- Arka plandan gelen haberler ---------- */
@@ -292,9 +379,15 @@ export function start() {
     if (m.type === "changed") later()
     if (m.type === "detail" && !document.hidden) later()
     if (m.type === "update") checkUpdate()
+    if (m.type === "keeper") loadSaved()
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
-  document.addEventListener("visibilitychange", () => { if (document.hidden) return; askLive(); if (dirty) refresh() })
+  let left = 0
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { left = Date.now(); return }
+    askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
+    if (dirty) refresh()
+  })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate(); askLive() })
+  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askLive().then(autoUpdate) })
 }

@@ -5,6 +5,7 @@ import { CatsDialog } from "./CatsDialog"
 import { Kitaplik } from "./Kitaplik"
 import { ReviewDialog } from "./ReviewDialog"
 import { ScanDialog } from "./ScanDialog"
+import { SettingsDialog } from "./SettingsDialog"
 import { Sinema } from "./Sinema"
 
 export function App() {
@@ -29,6 +30,7 @@ export function App() {
       {sinema ? <Sinema /> : <Kitaplik />}
       <ScanDialog />
       <CatsDialog />
+      <SettingsDialog />
       {s.panel === "review" && <ReviewDialog onClose={() => set({ panel: null })} />}
       <Toaster position="bottom-center" offset={s.picked.size ? 96 : 24} />
     </>

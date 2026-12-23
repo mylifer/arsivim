@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Instagram, YouTube ve X'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
@@ -23,8 +23,15 @@
     "https://x.com/*",
     "https://www.youtube.com/*"
   ],
-  "optional_permissions": ["https://api.x.com/*"],
-  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js"] },
+  "optional_permissions": [
+    "downloads",
+    "https://api.x.com/*",
+    "https://publish.twitter.com/*",
+    "https://publish.x.com/*",
+    "https://pbs.twimg.com/*",
+    "https://i.ytimg.com/*"
+  ],
+  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js"] },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*", "https://x.com/*", "https://www.youtube.com/*"],

@@ -1,0 +1,140 @@
+"use strict";
+/* Arşivi koruyan arka plan işleri: haftalık yedek ve artık açılmayan gönderilerin izlenmesi. */
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const mayUse = p => browser.permissions.contains(p).catch(() => false);
+
+/* --- Otomatik yedek: İndirilenler/Arsivim klasörüne, son dördü kalacak biçimde --- */
+const BACKUP = { every: 7 * DAY, keep: 4 };
+let backingUp = null;
+function autoBackup() { return backingUp ||= writeBackup().finally(() => { backingUp = null; }); }
+async function writeBackup() {
+  const old = (await DB.get("meta", "backup")) || {};
+  let url;
+  try {
+    if (!(await mayUse({ permissions: ["downloads"] }))) throw new Error("İndirme izni verilmedi.");
+    const items = await DB.all();
+    if (!items.length) return old;
+    const blob = new Blob([JSON.stringify({ arsivim: 1, settings: await DB.get("meta", "settings"), scans: await DB.scans(), items })], { type: "application/json" });
+    url = URL.createObjectURL(blob);
+    const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+    const file = `Arsivim/arsivim-yedek-${day}.json`;
+    const id = await browser.downloads.download({ url, filename: file, conflictAction: "overwrite", saveAs: false });
+    await finished(id);
+    let files = [{ id, file }, ...(old.files || []).filter(f => f.file !== file)];
+    for (const f of files.slice(BACKUP.keep)) { await browser.downloads.removeFile(f.id).catch(() => {}); await browser.downloads.erase({ id: f.id }).catch(() => {}); }
+    files = files.slice(0, BACKUP.keep);
+    await DB.put("meta", "backup", { last: Date.now(), count: items.length, files, tried: Date.now() });
+  } catch (e) {
+    console.error("Yedek alınamadı:", e);
+    await DB.put("meta", "backup", { ...old, tried: Date.now(), error: String(e.message || e) });
+  }
+  if (url) URL.revokeObjectURL(url);
+  browser.runtime.sendMessage({ type: "keeper" }).catch(() => {});
+  return DB.get("meta", "backup");
+}
+async function finished(id) {
+  for (let n = 0; n < 600; n++) {
+    const [d] = await browser.downloads.search({ id });
+    if (d?.state === "complete") return;
+    if (!d || d.state === "interrupted") throw new Error("Dosya yazılamadı" + (d?.error ? ` (${d.error})` : "") + ".");
+    await sleep(200);
+  }
+  throw new Error("Dosya zamanında yazılamadı.");
+}
+async function backupIfDue() {
+  const [s, b] = await Promise.all([settingsNow(), DB.get("meta", "backup")]);
+  if (!s.backupOn || scanning()) return;
+  if (Date.now() - (b?.last || 0) > BACKUP.every && Date.now() - (b?.tried || 0) > HOUR) await autoBackup();
+}
+
+/* --- Silinen ya da gizlenen gönderiler ---
+   Her gönderinin herkese açık gömme bilgisi, çerezsiz ve yavaşça sorulur. Yalnızca açık bir "yok" yanıtı
+   sayılır. Aynı sitede açılan bir gönderi görülmeden hiçbir şey işaretlenmez ki site arızası silinme sanılmasın. */
+const WATCH = { again: 120 * DAY, gap: 4000, rest: 6 * HOUR };
+const OEMBED = {
+  youtube: i => "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(i.url),
+  x: i => "https://publish.twitter.com/oembed?omit_script=1&url=" + encodeURIComponent("https://twitter.com/" + i.url.split("/").slice(3).join("/")),
+};
+const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"];
+async function stillThere(i) {
+  if (i.platform === "instagram") return (await fetchDetail(i)).state;
+  const r = await fetch(OEMBED[i.platform](i), { credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(20000) });
+  // 401 ve 403: gömmeye kapalı ya da korumalı hesap. Silindiği anlamına gelmez.
+  return r.ok || r.status === 401 || r.status === 403 ? "ok" : r.status === 404 ? "gone" : "blocked";
+}
+let watching = false;
+async function watch() {
+  if (watching) return;
+  watching = true;
+  const lane = {}; // platform -> { queue, alive, waiting, until, odd }
+  try {
+    while ((await settingsNow()).watchOn) {
+      const xOk = await mayUse({ origins: WATCH_HOSTS.slice(0, 1) });
+      let did = false;
+      for (const p of ["instagram", "youtube", "x"]) {
+        if (p === "x" && !xOk) continue;
+        if (p === "instagram" && (reading || [...scans.values()].some(s => s.platform === p && !s.finished))) continue;
+        const l = lane[p] ||= { queue: null, alive: false, waiting: [], until: 0, odd: 0 };
+        if (Date.now() < l.until) continue;
+        if (!l.queue?.length) {
+          const due = (await DB.all()).filter(i => i.platform === p && !i.hidden && Date.now() - (i.checked || 0) > WATCH.again && !l.waiting.includes(i.id));
+          // Karışık sıra: aynı hesabın art arda silinmiş gönderileri site arızası gibi görünmesin.
+          l.queue = due.map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 300).map(x => x[1]);
+          if (!l.queue.length) { l.until = Date.now() + WATCH.rest; continue; }
+        }
+        const i = l.queue.pop();
+        let st;
+        try { st = await stillThere(i); } catch { st = "blocked"; }
+        did = true;
+        if (st === "ok") {
+          l.alive = true; l.odd = 0;
+          await DB.patch([i.id], { checked: Date.now(), gone: 0 });
+          if (i.gone) notify();
+        } else if (st === "gone") {
+          l.waiting.push(i.id);
+          if (!l.alive && l.waiting.length > 20) { l.waiting = []; l.until = Date.now() + WATCH.rest; }
+        } else if (++l.odd >= 3) { l.odd = 0; l.queue = null; l.waiting = []; l.alive = false; l.until = Date.now() + WATCH.rest; }
+        if (l.alive && l.waiting.length) {
+          for (const id of l.waiting) { const old = await DB.get("items", id); await DB.patch([id], { checked: Date.now(), gone: old?.gone || Date.now() }); }
+          l.waiting = [];
+          notify();
+        }
+      }
+      await sleep(did ? WATCH.gap + Math.random() * 2000 : 60000);
+    }
+  } catch (e) { console.error(e); }
+  watching = false;
+}
+
+/* --- X ve YouTube resimlerinin küçük kopyası: gönderi silinse de resmi kalsın --- */
+let copying = false;
+async function copyPics() {
+  if (copying) return;
+  copying = true;
+  try {
+    let fails = 0, done = 0;
+    const have = new Set(await DB.keys("thumbs"));
+    for (const i of await DB.all()) {
+      if (i.platform === "instagram" || !i.thumb || i.hidden || have.has(i.id)) continue;
+      if (!(await settingsNow()).watchOn || fails >= 10) break;
+      try {
+        const url = /pbs\.twimg\.com\/media/.test(i.thumb) && !i.thumb.includes("?") ? i.thumb + "?name=small" : i.thumb;
+        const r = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(20000) });
+        if (r.ok) { const b = await r.blob(); if (b.type.startsWith("image/")) { await DB.put("thumbs", i.id, await shrink(b)); done++; } fails = 0; }
+        else if (r.status !== 404) fails++;
+      } catch { fails++; }
+      await sleep(250);
+    }
+    if (done) notify();
+  } catch (e) { console.error(e); }
+  copying = false;
+}
+async function keep() {
+  await backupIfDue().catch(console.error);
+  const s = await settingsNow();
+  if (!s.watchOn) return;
+  watch();
+  if (await mayUse({ origins: WATCH_HOSTS })) copyPics();
+}
+setTimeout(keep, 30000);
+setInterval(keep, HOUR);

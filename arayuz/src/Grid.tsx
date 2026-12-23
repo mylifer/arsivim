@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { Clock, Heart } from "lucide-react"
+import { Clock, CloudOff, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
@@ -149,6 +149,7 @@ const Cell = memo(function Cell({ item: i, h, caption, open, picked, picking, on
           <span className="absolute bottom-2 left-2 flex gap-1.5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.7)]">
             {i.fav && <Heart className="size-5 fill-current" aria-label="Favori" />}
             {i.later && <Clock className="size-5" aria-label="Sonra bak" />}
+            {!!i.gone && <CloudOff className="size-5" aria-label="Silinmiş ya da gizlenmiş" />}
           </span>
           {(open || picked) && <span className="absolute inset-0 rounded-[10px] ring-4 ring-primary ring-inset" />}
         </span>

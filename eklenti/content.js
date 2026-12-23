@@ -31,7 +31,9 @@
   await sleep(1500);
   if (!onPage()) {
     tell("login");
-    if (scan.more) skip.style.display = "block";
+    if (scan.more || scan.auto) skip.style.display = "block";
+    // Kullanıcının başlatmadığı güncelleme, giriş yapılmamış sitede beklemesin.
+    if (scan.auto) setTimeout(() => skip.onclick(), 15000);
     show("Doğru sayfa açılmadı", "Bu sitede giriş yapman gerekiyor olabilir. Giriş yaptıktan sonra aşağıdaki düğmeye bas.",
       "Taramaya devam et", () => browser.runtime.sendMessage({ type: "back" }));
     return;

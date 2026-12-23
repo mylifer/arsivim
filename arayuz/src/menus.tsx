@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react"
+import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Pencil, Plus, Settings, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -76,6 +76,7 @@ export function AppMenu({ children }: { children?: React.ReactNode }) {
       <DropdownMenuTrigger asChild>{children || <Button variant="ghost" size="icon-lg" aria-label="Diğer"><MoreHorizontal className="size-5" /></Button>}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">
         <DropdownMenuItem onSelect={() => set({ panel: "cats" })}><ListTree />Kategorileri düzenle</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => set({ panel: "settings" })}><Settings />Ayarlar</DropdownMenuItem>
         <DropdownMenuItem onSelect={backup}><Download />Yedek indir</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => browser.runtime.sendMessage({ type: "ownWindow", on: !ownWindow })}><AppWindow />{ownWindow ? "Firefox sekmesinde aç" : "Ayrı pencerede aç"}</DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -106,6 +107,7 @@ export function Filters() {
           <SelectGroup><SelectLabel>Beğenme sırası</SelectLabel><SelectItem value="new">Son beğendiğin önce</SelectItem><SelectItem value="old">İlk beğendiğin önce</SelectItem></SelectGroup>
         </SelectContent>
       </Select>
+      {s.year > 0 && <Button variant="secondary" className="h-10" aria-label={`${s.year} yılı süzgecini kaldır`} onClick={() => set({ year: 0 })}>{s.year}<X /></Button>}
     </>
   )
 }

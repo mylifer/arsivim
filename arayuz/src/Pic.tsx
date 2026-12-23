@@ -24,15 +24,17 @@ export const Pic = memo(function Pic({ item, large = false, plain = false, class
   const ok = hasPic(item, now().pics), ig = item.platform === "instagram"
   const [src, setSrc] = useState(() => (!ok ? "" : ig ? urls.get(item.id) || "" : remote(item, large)))
   const [bad, setBad] = useState(false)
+  // Silinmiş gönderinin resmi sitede de olmayabilir: saklanan kopyası gösterilir.
+  const fallBack = () => { if (!ig && !src.startsWith("blob:") && now().pics.has(item.id)) stored(item.id).then(setSrc); else { setBad(true); onFail?.() } }
   useEffect(() => {
     setBad(false)
     if (!ok) return setSrc("")
-    if (!ig) return setSrc(remote(item, large))
+    if (!ig && !(item.gone && now().pics.has(item.id))) return setSrc(remote(item, large))
     let on = true
     stored(item.id).then(u => on && setSrc(u))
     return () => { on = false }
-  }, [item.id, item.thumb, ok, ig, large])
-  if (ok && !bad) return <img src={src || undefined} alt="" draggable={false} onError={() => { if (src) { setBad(true); onFail?.() } }} className={cn("block size-full bg-muted object-cover", !src && "opacity-0", className)} />
+  }, [item.id, item.thumb, item.gone, ok, ig, large])
+  if (ok && !bad) return <img src={src || undefined} alt="" draggable={false} onError={() => { if (src) fallBack() }} className={cn("block size-full bg-muted object-cover", !src && "opacity-0", className)} />
   if (plain) return <span className={cn("tile block size-full", className)} style={{ "--h": hue(item.cat || item.maybe) } as React.CSSProperties} />
   return (
     <span className={cn("tile flex size-full items-start overflow-hidden p-3 text-left text-[13px] leading-snug font-medium", large && "p-5 text-base", className)} style={{ "--h": hue(item.cat || item.maybe) } as React.CSSProperties}>

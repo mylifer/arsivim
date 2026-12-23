@@ -42,7 +42,18 @@ Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
 ## Yedek
 
-Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Arada "…" menüsünden "Yedek indir"e bas.
+Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. "…" menüsündeki Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin. Geri yüklemek için dosyayı "Yenileri al" penceresinden ekle.
+
+## Kendiliğinden yapılanlar
+
+"…" menüsündeki **Ayarlar**'dan yönetilir:
+
+- **Yeni beğeniler:** Arşivim'i açtığında son bakışın üstünden 3 gün geçtiyse yenileri kendisi alır. Önce haber verir, "Şimdi değil" diyebilirsin.
+- **Silinen gönderiler:** Gönderilerin hâlâ yerinde olup olmadığına platformun kendisinden, giriş bilgilerin gönderilmeden bakılır. Yazıları ve küçük resimleri arşivinde kalır, videolar saklanmaz.
+
+## Tarifler ve istatistikler
+
+Yazısında malzeme listesi olan gönderiler "Tarifler" bölümünde toplanır, "Tarif olarak aç" mutfakta okunacak sade sayfayı açar. "İstatistikler"de her çubuğa basınca o gönderiler açılır. Arama, yanlış yazılan kelimenin arşivdeki en yakınını da bulur.
 
 ## Geliştirme
 

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Clock, ExternalLink, Folder, FolderPlus, Heart, Trash2, X } from "lucide-react"
+import { ChefHat, Clock, CloudOff, ExternalLink, Folder, FolderPlus, Heart, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { AT, body, colName, day, hasPic, patch, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
+import { AT, body, colName, day, hasPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
 import { CollectionMenu } from "./menus"
 import { Pic, VideoMark } from "./Pic"
+import { recipeOf } from "./recipe"
+import { RecipeDialog } from "./RecipeDialog"
 
 const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{children}</p>
 
@@ -30,6 +32,7 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   const [full, setFull] = useState(false)
   const [note, setNote] = useState(i.note || "")
   const [tag, setTag] = useState("")
+  const [cook, setCook] = useState(false)
   const pending = useRef<{ id: string; note: string } | null>(null)
   const flush = () => {
     if (!pending.current) return
@@ -37,12 +40,13 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
     pending.current = null
     patch([id], { note: note.trim() })
   }
-  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); return flush }, [i.id])
+  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); return flush }, [i.id])
   useEffect(() => { const t = setTimeout(flush, 600); return () => clearTimeout(t) }, [note])
   const near = useMemo(() => similar(i, 6), [i.id, s.items.length])
   const allTags = useMemo(() => [...new Set(s.items.flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "tr")), [s.items])
   const head = title(i), text = body(i), long = text.length > head.length + 3 || head.length > 140
   const pic = hasPic(i, s.pics)
+  const recipe = recipeOf(i)
   const addTag = (e: React.FormEvent) => {
     e.preventDefault()
     const t = tag.replace(/^#/, "").trim().replace(/\s+/g, "-")
@@ -58,6 +62,9 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
         {long && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setFull(!full)}>{full ? "Kısalt" : "Yazının tamamı"}</button>}
         <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)].filter(Boolean).join(", ")}</p>
       </div>
+      {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. Silinmiş ya da gizlenmiş olabilir. Yazısı{pic && " ve resmi"} arşivinde duruyor.</span></p>}
+      {recipe && <Button size="lg" onClick={() => setCook(true)}><ChefHat />Tarif olarak aç</Button>}
+      {recipe && cook && <RecipeDialog item={i} recipe={recipe} onClose={() => setCook(false)} />}
       <div className="flex gap-2">
         <Button asChild size="lg" className="flex-1 bg-foreground text-background hover:bg-foreground/85"><a href={i.url} target="_blank" rel="noreferrer"><ExternalLink />{AT[i.platform]} aç</a></Button>
         <Button variant="outline" size="icon-lg" aria-label="Favori" aria-pressed={!!i.fav} title="Favori" onClick={() => patch([i.id], { fav: !i.fav })}><Heart className={cn("size-5", i.fav && "fill-current")} /></Button>

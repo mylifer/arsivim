@@ -20,6 +20,6 @@ declare global {
     classify(s: Settings, items: Item[], cache?: Map<string, unknown>): Item[]
   }
   const Parse: { igDate(code: string): number; needsDetail(i: Item): boolean }
-  const Import: { read(f: File): Promise<{ backup?: { settings: Settings; items: Item[] }; items: Item[] }> }
+  const Import: { read(f: File): Promise<{ backup?: { settings: Settings; items: Item[]; scans?: Record<string, Scan> }; items: Item[] }> }
   function allSources(s: Settings): Source[]
 }

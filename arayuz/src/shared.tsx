@@ -3,8 +3,9 @@ import { Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { filtered, inNav, loadReading, navName, num, set, sorted, useArchive, type Item, type Nav } from "./archive"
+import { corrected, filtered, inNav, loadReading, navName, num, set, sorted, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
+import { recipeOf } from "./recipe"
 import { toast } from "sonner"
 
 /** Pencere açıkken alttaki bildirimin düğmesine basmak pencereyi kapatmasın. */
@@ -17,10 +18,10 @@ export const go = (nav: Nav) => { set({ nav, picked: new Set(), open: null }); d
 export function useLists() {
   const s = useArchive()
   const q = useDeferredValue(s.q)
-  const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, q])
+  const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q])
   const shown = useMemo(() => sorted(base.filter(i => inNav(i, s.nav)), s.sort), [base, s.nav, s.sort])
   const counts = useMemo(() => {
-    const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0 }
+    const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
       if (i.cat) cat.set(i.cat, (cat.get(i.cat) || 0) + 1)
       else if (i.maybe) n.unsure++
@@ -28,6 +29,8 @@ export function useLists() {
       if (i.fav) n.fav++
       if (i.later) n.later++
       if (i.note) n.notes++
+      if (i.gone) n.gone++
+      if (recipeOf(i)) n.recipes++
       for (const c of i.cols || []) col.set(c, (col.get(c) || 0) + 1)
     }
     return { ...n, cat, col }
@@ -47,14 +50,15 @@ export function SearchBox({ className, placeholder }: { className?: string; plac
 }
 
 export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
-  const { nav, picked, q } = useArchive()
+  const s = useArchive(), { nav, picked, q } = s
+  const fixed = useMemo(() => (q ? corrected(s) : ""), [q, s.items])
   return (
     <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-2", className)}>
       <h2 className="mr-2 text-[30px] leading-tight font-bold tracking-[-.03em]">{navName(nav)}</h2>
-      <span role="status" className="mr-auto text-muted-foreground">{num(shown.length)} gönderi{q && `, “${q}” araması`}</span>
+      <span role="status" className="mr-auto text-muted-foreground">{num(shown.length)} gönderi{fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
       {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
-      {shown.length > 0 && !picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
+      {shown.length > 0 && !picked.size && nav.kind !== "stats" && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
     </div>
   )
 }
@@ -64,30 +68,34 @@ const HINT: Partial<Record<Nav["kind"], string>> = {
   later: "Bir gönderiyi açıp saat simgesine basınca burada bekler.",
   notes: "Bir gönderiye not yazınca burada görünür.",
   unsure: "Emin olamadığım gönderi kalmadı.",
+  recipes: "Yazısında malzeme listesi olan gönderiler burada toplanır.",
+  gone: "Silinen ya da gizlenen gönderi bulunmadı.",
   none: "Her gönderinin bir kategorisi var.",
   col: "Gönderileri açıp “Koleksiyona ekle” diyerek buraya koyabilirsin.",
 }
 export function Empty() {
-  const { items, nav, q, platform, list } = useArchive()
-  const narrowed = q || platform || list
+  const { items, nav, q, platform, list, year } = useArchive()
+  const narrowed = q || platform || list || year
   return (
     <div className="mx-auto max-w-md py-24 text-center">
       <h2 className="text-xl font-semibold">{!items.length ? "Arşivin henüz boş" : "Burada gönderi yok"}</h2>
       <p className="mt-2 text-muted-foreground">{!items.length ? "Beğeni ve kaydedilenler sayfalarını taratınca gönderilerin burada kategorilere ayrılmış olarak görünür." : narrowed ? "Aramayı ya da seçtiğin süzgeçleri değiştirmeyi dene." : HINT[nav.kind] || "Bu kategoriye henüz gönderi düşmedi."}</p>
       {!items.length && <Button size="lg" className="mt-5" onClick={() => set({ panel: "scan" })}>İlk sayfayı tara</Button>}
-      {items.length > 0 && narrowed && <Button variant="secondary" className="mt-5" onClick={() => set({ q: "", platform: "", list: "" })}>Süzgeçleri temizle</Button>}
+      {items.length > 0 && narrowed && <Button variant="secondary" className="mt-5" onClick={() => set({ q: "", platform: "", list: "", year: 0 })}>Süzgeçleri temizle</Button>}
     </div>
   )
 }
 
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
-  const { reading: r, newVersion, live, settings } = useArchive()
+  const { reading: r, newVersion, live, settings, items } = useArchive()
+  const [told, setTold] = useState(() => localStorage.told === "1")
+  const offer = !told && items.length > 0 && !settings.backupOn && !settings.watchOn
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan) return null
+  if (!r && !newVersion && !scan && !offer) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -99,6 +107,9 @@ export function Notices({ className }: { className?: string }) {
     <div className={cn("grid gap-2", className)}>
       {newVersion && <div className={box}><span className="flex-1">Arşivim {newVersion} hazır. Arşivin olduğu gibi kalır.</span>
         <Button size="sm" id="updateBtn" onClick={async () => { if ((await browser.runtime.sendMessage({ type: "applyUpdate" })) === "scanning") toast("Tarama sürüyor. Bitince yeniden dene.") }}>Şimdi geç</Button></div>}
+      {offer && <div className={box}><span className="min-w-60 flex-1">Arşivin artık her hafta kendiliğinden yedeklenebilir, silinen gönderiler de işaretlenebilir. İkisini de bir kez açman yeterli.</span>
+        <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
+        <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "1"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>
         <Button size="sm" variant="outline" onClick={() => set({ panel: "scan" })}>Taramayı göster</Button></div>}
       {r && <div className={box}><span className="min-w-60 flex-1">{text}</span>

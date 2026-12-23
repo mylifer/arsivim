@@ -9,6 +9,7 @@ import { Detail } from "./Detail"
 import { Grid } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
 import { Pic, VideoMark } from "./Pic"
+import { Stats } from "./Stats"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
 const PAD = "px-5 sm:px-10"
@@ -44,10 +45,12 @@ export function Sinema() {
         <h1 className="mr-2 text-2xl font-bold tracking-[-.03em]">Arşivim</h1>
         <Link to={{ kind: "home" }}>Ana sayfa</Link>
         <DropdownMenu>
-          <DropdownMenuTrigger className={cn("flex min-h-10 items-center gap-1 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", ["cat", "col", "none", "unsure", "all"].includes(nav.kind) ? "text-foreground" : "text-[#d2cecb]")}>{["cat", "col", "none", "unsure"].includes(nav.kind) ? navName(nav) : "Kategoriler"}<ChevronDown className="size-4" /></DropdownMenuTrigger>
+          <DropdownMenuTrigger className={cn("flex min-h-10 items-center gap-1 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", ["cat", "col", "none", "unsure", "all", "recipes", "gone", "twice"].includes(nav.kind) ? "text-foreground" : "text-[#d2cecb]")}>{["cat", "col", "none", "unsure", "recipes", "gone", "twice"].includes(nav.kind) ? navName(nav) : "Kategoriler"}<ChevronDown className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[70vh] min-w-64">
             <Pick to={{ kind: "all" }} n={counts.all} />
             <Pick to={{ kind: "unsure" }} n={counts.unsure} />
+            {counts.recipes > 0 && <Pick to={{ kind: "recipes" }} n={counts.recipes} />}
+            {counts.gone > 0 && <Pick to={{ kind: "gone" }} n={counts.gone} />}
             <DropdownMenuSeparator />
             {s.settings.categories.map(c => <Pick key={c.id} to={{ kind: "cat", id: c.id }} n={counts.cat.get(c.id) || 0} />)}
             <Pick to={{ kind: "none" }} n={counts.none} />
@@ -58,6 +61,7 @@ export function Sinema() {
         <Link to={{ kind: "fav" }}>Favoriler</Link>
         <Link to={{ kind: "later" }}>Sonra bak</Link>
         <Link to={{ kind: "notes" }}>Notlarım</Link>
+        <Link to={{ kind: "stats" }}>İstatistikler</Link>
         <span className="flex-1" />
         <SearchBox className="w-44 rounded-full bg-[#1b1716d9] lg:w-56" placeholder="Ara" />
         <LookSwitch className="bg-[#2d2826e6]" />
@@ -77,7 +81,7 @@ export function Sinema() {
           <Notices className="mb-5" />
           <Heading shown={shown} className="mb-3" />
           <div className="mb-3 flex flex-wrap gap-2"><Filters /></div>
-          {shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
+          {nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
         </main>
       )}
       <Sheet open={!!open} onOpenChange={o => !o && set({ open: null })}>

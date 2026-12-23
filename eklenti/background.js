@@ -33,8 +33,8 @@ const live = () => running().flatMap(s => [
 const tellLive = () => browser.runtime.sendMessage({ type: "live", live: live() }).catch(() => {});
 
 let starting = Promise.resolve();
-const startScan = (keys, mode) => (starting = starting.catch(() => {}).then(() => start(keys, mode)));
-async function start(keys, mode) {
+const startScan = (keys, mode, auto) => (starting = starting.catch(() => {}).then(() => start(keys, mode, auto)));
+async function start(keys, mode, auto) {
   const busy = new Set(live().map(l => l.key));
   // Süren bir tarama varsa yenileri onun sırasına girer.
   const now = running()[0];
@@ -52,15 +52,23 @@ async function start(keys, mode) {
   }
   // Önce boş sekme: tarama kaydı hazır olmadan sayfa yüklenip ilk veri kaçmasın.
   const tab = await browser.tabs.create({ url: "about:blank", active: true });
-  await openNext(tab.id, keys, new Map(mode ? keys.map(k => [k, mode]) : []));
+  await openNext(tab.id, keys, new Map(mode ? keys.map(k => [k, mode]) : []), auto);
 }
-async function openNext(tabId, keys, modes) {
+// Kendiliğinden başlayan güncelleme bitince sekmesini kapatıp Arşivim'e döner.
+async function endAuto(tabId) {
+  scans.delete(tabId);
+  tellLive();
+  await openApp();
+  browser.tabs.remove(tabId).catch(() => {});
+}
+async function openNext(tabId, keys, modes, auto) {
   const settings = await settingsNow(), known = allSources(settings);
   const [key, ...next] = keys.filter(k => known.some(s => s.key === k));
+  if (!key && auto) return endAuto(tabId);
   if (!key) { scans.delete(tabId); return tellLive(); }
   const src = known.find(s => s.key === key), old = await DB.get("meta", "scan:" + key);
   scans.set(tabId, {
-    key, next, modes, mode: modes.get(key) || (old?.fullDone ? "new" : "full"), state: "run", until: 0,
+    key, next, modes, auto, mode: modes.get(key) || (old?.fullDone ? "new" : "full"), state: "run", until: 0,
     platform: src.platform, list: src.list, playlist: src.playlist, finder: src.finder, path: src.path, url: src.url(settings),
     start: Date.now(), idx: 0, seen: new Set(), lists: new Map(), added: 0, knownRun: 0, net: 0, ops: new Set(), limitedAt: 0, queue: Promise.resolve(),
   });
@@ -225,8 +233,9 @@ async function advance(tabId, scan, reason) {
   if (reason === "stopped" || reason === "left") scan.next = [];
   if (reason === "blocked") scan.next = scan.next.filter(k => known.find(s => s.key === k)?.platform !== scan.platform);
   tellLive();
+  if (scan.auto && !scan.next.length && reason !== "stopped" && reason !== "left") setTimeout(() => { if (scans.get(tabId) === scan) endAuto(tabId); }, 2500);
   if (!scan.next.length) return "";
-  setTimeout(() => { if (scans.get(tabId) === scan && scan.next.length) openNext(tabId, scan.next, scan.modes); }, 3000);
+  setTimeout(() => { if (scans.get(tabId) === scan && scan.next.length) openNext(tabId, scan.next, scan.modes, scan.auto); }, 3000);
   return known.find(s => s.key === scan.next[0])?.label || "";
 }
 
@@ -338,7 +347,12 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
     return void browser.runtime.reload();
   }
   if (m.type === "details") { if ("paused" in m) await detailState({ paused: m.paused }); return void readDetails(); }
-  if (m.type === "start") return startScan(m.keys, m.mode);
+  if (m.type === "start") {
+    if (m.auto) await DB.put("meta", "autoAt", Date.now());
+    return startScan(m.keys, m.mode, m.auto);
+  }
+  if (m.type === "backupNow") return autoBackup();
+  if (m.type === "keep") return void keep();
   if (m.type === "live") return live();
   if (m.type === "showScan") return showScan();
   if (m.type === "stopScan") return void browser.tabs.remove([...scans].filter(([, s]) => running().includes(s)).map(([id]) => id));
@@ -353,14 +367,14 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   const scan = sender.tab && scans.get(sender.tab.id);
   if (m.type === "hello") {
     if (!scan || scan.finished) return null;
-    const { mode, platform, list, playlist, path, finder, next } = scan;
-    return { mode, platform, list, playlist, path, finder, more: next.length };
+    const { mode, platform, list, playlist, path, finder, next, auto } = scan;
+    return { mode, platform, list, playlist, path, finder, auto, more: next.length };
   }
   if (!scan) return null;
   if (m.type === "items") { await save(scan, m.items, false); tellLive(); return progress(scan); }
   if (m.type === "lists") { for (const l of m.lists) scan.lists.set(l.id, l); tellLive(); return progress(scan); }
   if (m.type === "state") { scan.state = m.state; scan.until = m.until; return tellLive(); }
-  if (m.type === "skip") return openNext(sender.tab.id, scan.next, scan.modes);
+  if (m.type === "skip") return openNext(sender.tab.id, scan.next, scan.modes, scan.auto);
   if (m.type === "cancel") { scan.next = []; return tellLive(); }
   if (m.type === "back") return void browser.tabs.update(sender.tab.id, { url: scan.url });
   if (m.type === "finish") { scan.finished = true; await record(scan, m.reason);

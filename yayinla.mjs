@@ -52,7 +52,7 @@ if (!sent) {
   const ver = new FormData();
   ver.set("upload", up.uuid);
   ver.set("source", new Blob([readFileSync("kaynak.zip")]), "kaynak.zip");
-  ver.set("approval_notes", "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X and YouTube while the user scans them, and stores the posts locally in IndexedDB. Nothing is sent to any server. Only eklenti/ui is built (React, Tailwind CSS, shadcn/ui): run `npm ci && npm run build` in arayuz/ with Node 22; output goes to eklenti/ui. All other files are the source as is.");
+  ver.set("approval_notes", "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X and YouTube while the user scans them, and stores the posts locally in IndexedDB. The archive is never sent to any server. If the user turns it on, the add-on asks each platform (Instagram embed page, YouTube and X oEmbed, without cookies) whether a saved post still exists. Only eklenti/ui is built (React, Tailwind CSS, shadcn/ui): run `npm ci && npm run build` in arayuz/ with Node 22; output goes to eklenti/ui. All other files are the source as is.");
   await api("POST", `addon/${encodeURIComponent(gecko.id)}/versions/`, ver);
   console.log(`${version} imza için gönderildi.`);
 }
