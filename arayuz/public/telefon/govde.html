@@ -1,0 +1,7 @@
+<div id="app" hidden>
+<header><input id="q" type="search" placeholder="Arşivinde ara" aria-label="Arşivinde ara" autocomplete="off"><div class="chips" id="chips" role="group" aria-label="Bölümler"></div></header>
+<main><div class="row"><p id="count" role="status"></p><select id="plat" aria-label="Platform"></select><select id="sort" aria-label="Sıralama"><option value="dnew">Yeniden eskiye</option><option value="old">Eskiden yeniye</option><option value="new">Son beğenilen önce</option></select></div>
+<div id="grid"></div><div id="more"></div><div class="row"><p id="made"></p><label class="btn" id="again" hidden><input type="file" accept=".html,text/html"><span>Yeni kopya seç</span></label></div></main>
+<div id="post" role="dialog" aria-modal="true" aria-label="Gönderi" hidden></div>
+</div>
+<div id="start" hidden><h1>Arşivim, telefonunda</h1><p>Bilgisayarındaki Arşivim’de “Telefona aktar”a bas, çıkan dosyayı telefonuna gönder ve burada seç. Dosya bu telefonda kalır, hiçbir yere yüklenmez.</p><label class="btn main"><input type="file" accept=".html,text/html"><span>Dosyayı seç</span></label><p id="msg" role="status"></p></div>

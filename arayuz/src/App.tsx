@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { set, useArchive } from "./archive"
 import { CatsDialog } from "./CatsDialog"
 import { Kitaplik } from "./Kitaplik"
+import { PhoneDialog } from "./PhoneDialog"
 import { ReviewDialog } from "./ReviewDialog"
 import { ScanDialog } from "./ScanDialog"
 import { SettingsDialog } from "./SettingsDialog"
@@ -31,6 +32,7 @@ export function App() {
       <ScanDialog />
       <CatsDialog />
       <SettingsDialog />
+      {s.panel === "phone" && <PhoneDialog />}
       {s.panel === "review" && <ReviewDialog onClose={() => set({ panel: null })} />}
       <Toaster position="bottom-center" offset={s.picked.size ? 96 : 24} />
     </>

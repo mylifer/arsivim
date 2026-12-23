@@ -46,6 +46,10 @@ Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
 Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi seç. Bağlantıya sağ tıklarsan bağlantının gittiği sayfa, yazı seçip sağ tıklarsan seçtiğin yazı da eklenir. Bunlar "Diğer siteler" platformunda durur. Uzun bir tweet zincirini, gönderinin içindeki "Zincirin tamamını al" ile tek parça saklayabilirsin.
 
+## Telefonda bakmak
+
+"…" menüsündeki "Telefona aktar", arşivinin telefonda açılan bir kopyasını tek dosya olarak indirir. İçinde arama, kategoriler ve küçük resimler var; açmak için internet gerekmez. Bu bir kopyadır: telefonda değişiklik yapılmaz, yeni beğenilerin için dosyayı yeniden alırsın. Dosyada bütün arşivin durduğu için onu yalnızca kendi telefonuna gönder.
+
 ## Silinen gönderiler
 
 "…" menüsündeki Ayarlar'dan açılır:

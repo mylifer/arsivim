@@ -27,7 +27,7 @@ export type Scan = { last: number; found: number; added: number; reason: string;
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
 export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" } | { kind: "cat" | "col" | "place"; id: string }
 export type Look = "kitaplik" | "sinema"
-export type Panel = null | "scan" | "cats" | "review" | "settings"
+export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone"
 
 export type State = {
   ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]
