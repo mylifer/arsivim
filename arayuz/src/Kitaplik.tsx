@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from "react"
-import { CircleHelp, Clock, Folder, Heart, Images, NotebookPen, Plus, Shapes, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, CircleHelp, Clock, Folder, Heart, Images, NotebookPen, Plus, Shapes } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { hasPic, navName, newCollection, num, sameNav, set, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
-import { Grid } from "./Grid"
+import { Grid, nav as walk } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch, NameDialog } from "./menus"
 import { Pic } from "./Pic"
-import { Empty, go, Heading, Notices, SearchBox, useLists } from "./shared"
+import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
 const icon = "size-4.5 shrink-0"
 export function Kitaplik() {
@@ -74,12 +75,17 @@ export function Kitaplik() {
         {s.items.length > 0 && <Heading shown={shown} className="mb-1" />}
         {shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
       </main>
-      {open && (
-        <aside aria-label="Seçili gönderi" className="absolute inset-y-0 right-0 z-30 w-[350px] max-w-full shrink-0 overflow-y-auto border-l bg-card p-5 shadow-xl xl:static xl:shadow-none">
-          <Button variant="secondary" size="icon-sm" aria-label="Kapat" className="absolute top-7 right-7 z-10 rounded-full shadow-sm" onClick={() => set({ open: null })}><X /></Button>
-          <Detail item={open} />
-        </aside>
-      )}
+      <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>
+        {open && (
+          <DialogContent data-detail onPointerDownOutside={keepForToast} onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
+            className={cn("block overflow-visible p-0 outline-none [&>[data-slot=dialog-close]]:z-10 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-8 [&>[data-slot=dialog-close]]:place-items-center [&>[data-slot=dialog-close]]:rounded-full", hasPic(open, s.pics) ? "sm:max-w-[min(1080px,calc(100vw-9rem))]" : "sm:max-w-lg")}>
+            <DialogTitle className="sr-only">Gönderi</DialogTitle><DialogDescription className="sr-only">Seçili gönderinin ayrıntıları</DialogDescription>
+            <div className="overflow-hidden rounded-lg"><Detail item={open} wide /></div>
+            <Button variant="secondary" size="icon-lg" aria-label="Önceki gönderi" onClick={() => walk.step?.(-1)} className="absolute top-1/2 -left-14 hidden -translate-y-1/2 rounded-full shadow-lg md:inline-flex"><ChevronLeft className="size-5" /></Button>
+            <Button variant="secondary" size="icon-lg" aria-label="Sonraki gönderi" onClick={() => walk.step?.(1)} className="absolute top-1/2 -right-14 hidden -translate-y-1/2 rounded-full shadow-lg md:inline-flex"><ChevronRight className="size-5" /></Button>
+          </DialogContent>
+        )}
+      </Dialog>
       <BulkBar />
       {naming && <NameDialog title="Yeni koleksiyon" action="Oluştur" onClose={() => setNaming(false)} onSave={async n => go({ kind: "col", id: await newCollection(n) })} />}
     </div>

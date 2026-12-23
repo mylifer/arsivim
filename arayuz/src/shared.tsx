@@ -6,6 +6,10 @@ import { filtered, inNav, loadReading, navName, num, set, sorted, useArchive, ty
 import { CollectionActions } from "./menus"
 import { toast } from "sonner"
 
+/** Pencere açıkken alttaki bildirimin düğmesine basmak pencereyi kapatmasın. */
+export const keepForToast = (e: Event & { detail?: { originalEvent?: Event } }) => {
+  if ((e.detail?.originalEvent?.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault()
+}
 export const go = (nav: Nav) => { set({ nav, picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
 
 /** Süzgeçlerden geçen gönderiler, açık bölümdekiler ve bölümlerin sayıları. */

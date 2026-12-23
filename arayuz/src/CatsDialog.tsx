@@ -16,10 +16,10 @@ export function CatsDialog() {
   )
 }
 function Body() {
-  const [rows, setRows] = useState(() => now().settings.categories.map(c => ({ id: c.id, name: c.name, words: c.keywords.join(", ") })))
+  const [rows, setRows] = useState(() => now().settings.categories.map(c => ({ id: c.id, name: c.name, words: c.keywords.join(", "), first: c.first })))
   const edit = (id: string, change: object) => setRows(rows.map(r => (r.id === id ? { ...r, ...change } : r)))
   async function save() {
-    const categories = rows.map(r => ({ id: r.id, name: r.name.trim(), keywords: r.words.split(/[,\n]/).map(w => w.trim()).filter(Boolean) })).filter(c => c.name)
+    const categories = rows.map(r => ({ id: r.id, ...(r.first && { first: true }), name: r.name.trim(), keywords: r.words.split(/[,\n]/).map(w => w.trim()).filter(Boolean) })).filter(c => c.name)
     const { nav } = now()
     set({ panel: null, ...(nav.kind === "cat" && !categories.some(c => c.id === nav.id) && { nav: { kind: "home" } as const }) })
     await saveSettings({ categories })
@@ -41,7 +41,7 @@ function Body() {
         ))}
       </ul>
       <DialogFooter className="sm:justify-between">
-        <Button variant="secondary" onClick={() => setRows([{ id: "k" + Date.now(), name: "", words: "" }, ...rows])}>Kategori ekle</Button>
+        <Button variant="secondary" onClick={() => setRows([{ id: "k" + Date.now(), name: "", words: "", first: undefined }, ...rows])}>Kategori ekle</Button>
         <Button onClick={save}>Kaydet</Button>
       </DialogFooter>
     </>

@@ -9,7 +9,7 @@ import { Detail } from "./Detail"
 import { Grid } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
 import { Pic, VideoMark } from "./Pic"
-import { Empty, go, Heading, Notices, SearchBox, useLists } from "./shared"
+import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
 const PAD = "px-5 sm:px-10"
 export function Sinema() {
@@ -81,7 +81,7 @@ export function Sinema() {
         </main>
       )}
       <Sheet open={!!open} onOpenChange={o => !o && set({ open: null })}>
-        <SheetContent className="w-[400px] gap-0 overflow-y-auto border-l bg-card p-5 pt-12 sm:max-w-[400px]" onOpenAutoFocus={e => e.preventDefault()}>
+        <SheetContent className="w-[400px] gap-0 overflow-y-auto border-l bg-card p-5 pt-12 sm:max-w-[400px]" data-detail onPointerDownOutside={keepForToast} onOpenAutoFocus={e => e.preventDefault()}>
           <SheetTitle className="sr-only">Gönderi</SheetTitle><SheetDescription className="sr-only">Seçili gönderinin ayrıntıları</SheetDescription>
           {open && <Detail item={open} />}
         </SheetContent>

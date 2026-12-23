@@ -21,7 +21,7 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 
 İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar.
 
-Kısayollar: `/` arama, ok tuşları gönderiler arasında gezme, ⌘ (Ctrl) ya da ⇧ ile tıklama çoklu seçim.
+Kısayollar: `/` arama, sağ ve sol ok tuşları gönderiler arasında gezme, ⌘ (Ctrl) ya da ⇧ ile tıklama çoklu seçim.
 
 ## Kategoriler
 

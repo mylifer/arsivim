@@ -16,6 +16,8 @@ function when(i: Item, byYear: boolean) {
   if (!months.has(k)) { const s = d.toLocaleDateString("tr", { month: "long", year: "numeric" }); months.set(k, s[0].toLocaleUpperCase("tr") + s.slice(1)) }
   return months.get(k)!
 }
+/** Açık gönderiden listedeki öncekine ya da sonrakine geçer. */
+export const nav: { step: ((d: 1 | -1) => void) | null } = { step: null }
 let anchor: string | null = null // shift ile aralık seçmek için son işaretlenen
 export function pick(list: Item[], id: string, on: boolean, range: boolean) {
   const picked = new Set(now().picked)
@@ -78,21 +80,28 @@ export function Grid({ items, scroller, captions = false }: { items: Item[]; scr
   })
   useLayoutEffect(() => { v.measure() }, [rowH, rows])
 
-  // Ok tuşlarıyla gezinme (sağ bölmesi açıkken)
+  // Kategorisi değişen gönderi listeden düşer: yeri hatırlanır ki gezinme oradan sürsün.
+  const place = useRef(0)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key]
-      const { open } = now()
-      if (!step || !open || e.metaKey || e.ctrlKey || e.altKey || (e.target as Element).closest?.("input, textarea, [role=dialog], [role=menu], [role=combobox], [role=listbox]")) return
-      const at = list.findIndex(i => i.id === open), next = list[at + step]
-      if (at < 0 || !next) return
-      e.preventDefault()
+    const at = list.findIndex(i => i.id === s.open)
+    if (at >= 0) place.current = at
+  }, [list, s.open])
+  useEffect(() => {
+    nav.step = d => {
+      const at = list.findIndex(i => i.id === now().open), next = list[at < 0 ? place.current + (d > 0 ? 0 : -1) : at + d]
+      if (!next) return
       set({ open: next.id })
       v.scrollToIndex(rows.findIndex(r => "cells" in r && r.cells.includes(next)), { align: "auto" })
     }
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || !now().open || e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as Element).closest?.("input, textarea, [role=menu], [role=combobox], [role=listbox], [role=dialog]:not([data-detail])")) return
+      e.preventDefault()
+      nav.step!(e.key === "ArrowRight" ? 1 : -1)
+    }
     addEventListener("keydown", onKey)
-    return () => removeEventListener("keydown", onKey)
-  }, [list, rows, cols, v])
+    return () => { removeEventListener("keydown", onKey); nav.step = null }
+  }, [list, rows, v])
   const onPick = useCallback((id: string, on: boolean, range: boolean) => pick(list, id, on, range), [list])
   const picking = s.picked.size > 0
 

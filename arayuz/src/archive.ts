@@ -11,10 +11,10 @@ export type Item = {
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer"; words?: string[]; maybe?: string | null
 }
-export type Category = { id: string; name: string; keywords: string[] }
+export type Category = { id: string; name: string; keywords: string[]; first?: boolean }
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
-  playlists: { id: string; name: string }[]; collections: { id: string; name: string }[]
+  playlists: { id: string; name: string }[]; collections: { id: string; name: string }[]; added?: string[]
 }
 export type Source = { key: string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean }
@@ -62,9 +62,11 @@ const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s
 
 export async function load() {
   const [saved, all, keys, scans] = await Promise.all([DB.get("meta", "settings"), DB.all(), DB.keys("thumbs"), DB.scans()])
-  const settings = defaults(saved)
+  let settings = defaults(saved)
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
+  const grown = all.length ? Cat.addNew(settings, items) : null
+  if (grown) { settings = grown; guesses = new Map(); await DB.put("meta", "settings", settings) }
   set({ ready: true, settings, items: Cat.classify(settings, items, guesses), pics: new Set(keys), scans })
 }
 export async function loadReading() {

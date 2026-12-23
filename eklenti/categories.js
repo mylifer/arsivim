@@ -18,6 +18,17 @@ const DEFAULT_CATEGORIES = [
   ["oyun", "Oyun", "oyun, gameplay, gaming, gamer, playstation, xbox, nintendo, steam, minecraft, valorant, league of legends, walkthrough, speedrun, twitch"],
   ["hayvan", "Hayvanlar", "kedi, köpek, hayvan, yavru, kuş, cat, cats, kitten, dog, dogs, puppy, animal, wildlife, pets"],
 ].map(([id, name, kw]) => ({ id, name, keywords: kw.split(", ") }));
+const PLACES = {
+  id: "mekan", name: "Tarihi yerler ve olay mekânları", first: true,
+  keywords: ("tarihi yer, tarihi mekan, tarihi bina, tarihi yapı, tarihi eser, tarihi ev, tarihi konak, tarihi köşk, tarihi hamam, tarihi cami, tarihi kilise, tarihi çeşme, " +
+    "çekildiği yer, çekildiği mekan, çekildiği ev, çekildiği sokak, çekildiği bina, çekildiği konak, çekildiği köşk, filmin çekildiği, filmlerin çekildiği, sahnenin çekildiği, filmde kullanılan, filmdeki ev, filmdeki mekan, filmin mekan, film mekan, mekanı yeşilçam, mekan ı yeşilçam, yeşilçam mekan, neredeçekildi, nerdeçekildi, nerede çekildi, nerede çekilmiş, film location, filming location, movie location, " +
+    "then and now, then vs now, vs today, exact spot, exact location, crash site, crime scene, where it happened, dün bugün, dünü ve bugünü, günümüzdeki hali, bugünkü hali, aynı açıdan, hemen hemen aynı, " +
+    "nerede öldü, nerede kaza, nerede trafik, nerede yaşandı, nerede vuruldu, kaza yaptığı yer, yaşandığı yer, gerçekleştiği yer, işlendiği yer, öldürüldüğü yer, öldürüldüğü sokak, vurulduğu yer, vurulduğu sokak, " +
+    "yaşadığı ev, yaşadığı bina, yaşadığı apartman, oturduğu ev, oturduğu apartman, doğduğu ev, bu evde yaşadı, bu binada yaşadı, bu apartmanda yaşadı, uzun yıllar yaşadı, uzun yıllar yaşadığı, bulunduğu bina, bu binada, bu apartmanda, " +
+    "antik kent, ören yeri, kaya mezar, ancient city, ancient ruins, roman empire, historic site, historic place, historical place, historic building, world heritage, dünya mirası, " +
+    "arkeoloji, archaeology, archeology, kalıntı, harabe, höyük, kervansaray, medrese, manastır, sarnıç, tapınak, surları, osmanlı, ottoman, bizans, byzantine, selçuklu, hitit, unesco, castle, fortress, ruins, landmark, suikast, assassination").split(", "),
+};
+DEFAULT_CATEGORIES.unshift(PLACES);
 
 const Cat = (() => {
   // Büyük/küçük harf ve Türkçe karakter farkını ortadan kaldırır: "Şarkı" = "sarki"
@@ -34,7 +45,7 @@ const Cat = (() => {
       if (k.includes(" ")) phrases.push([" " + k, c.id, raw]);
       else add(k.length >= 4 ? prefix : exact, k, { id: c.id, raw });
     }
-    return { prefix, exact, phrases, order: categories.map(c => c.id) };
+    return { prefix, exact, phrases, order: categories.map(c => c.id), first: new Set(categories.filter(c => c.first).map(c => c.id)) };
   }
   // Dönüş: { cat, words, sure }. Bir kategori ötekilerden en az iki puan öndeyse tahmin güvenilirdir
   // (elle düzeltilmiş gönderilerde ölçüldü: önde olunca %93, kıl payı olunca %59 doğru).
@@ -48,6 +59,11 @@ const Cat = (() => {
     }
     for (const [k, id, raw] of rules.phrases) if (text.includes(k)) hit(id, raw, 2);
     let cat = null, top = 0, second = 0;
+    // "first" kategorilerin kelimeleri çok özeldir ("çekildiği yer" gibi): iki puan, genel kelimelerin önüne geçer.
+    for (const c of rules.first) {
+      const words = hits.get(c), score = [...(words?.values() || [])].reduce((a, b) => a + b, 0);
+      if (score >= 2) return { cat: c, words: [...words.keys()], sure: true };
+    }
     for (const c of rules.order) {
       const score = [...(hits.get(c)?.values() || [])].reduce((a, b) => a + b, 0);
       if (score > top) { second = top; cat = c; top = score; } else if (score > second) second = score;
@@ -81,5 +97,21 @@ const Cat = (() => {
     for (const i of out) if (!i.cat && !i.manualCat && usual.has(authorKey(i))) { i.cat = usual.get(authorKey(i)); i.why = "benzer"; i.maybe = null; }
     return out;
   }
-  return { norm, compile, guess, classify, authorKey };
+  // Sonradan eklenen kategori, var olan arşive bir kez katılır. Kullanıcı silerse geri gelmez.
+  // Gönderilerinin çoğu bu kategoriye uyan hesapların kuralı da ona çevrilir. Elle seçilenlere dokunulmaz.
+  function addNew(settings, items) {
+    if (settings.added?.includes(PLACES.id)) return null;
+    const out = { ...settings, added: [...(settings.added || []), PLACES.id], authorRules: { ...settings.authorRules } };
+    if (!settings.categories.some(c => c.id === PLACES.id)) out.categories = [PLACES, ...settings.categories];
+    const rules = compile([PLACES]), seen = new Map();
+    for (const i of items) {
+      const k = authorKey(i);
+      if (!k || !out.authorRules[k]) continue;
+      const n = seen.get(k) || [0, 0];
+      seen.set(k, [n[0] + 1, n[1] + guess(rules, i).sure]);
+    }
+    for (const [k, [all, hits]] of seen) if (hits === all || (hits >= 2 && hits / all >= 0.4)) out.authorRules[k] = PLACES.id;
+    return out;
+  }
+  return { norm, compile, guess, classify, addNew, authorKey };
 })();

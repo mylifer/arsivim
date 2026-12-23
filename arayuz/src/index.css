@@ -60,6 +60,7 @@
   button:not(:disabled), [role="button"] { cursor: pointer; }
   ::selection { background: color-mix(in srgb, var(--primary) 28%, transparent); }
 }
+[data-sonner-toaster] { pointer-events: auto; }
 @utility tile {
   background: oklch(var(--tile-l) var(--tile-c) var(--h));
 }

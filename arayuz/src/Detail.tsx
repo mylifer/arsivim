@@ -24,7 +24,8 @@ export function CatSelect({ item }: { item: Item }) {
   )
 }
 
-export function Detail({ item: i }: { item: Item }) {
+/** wide: resim solda büyük, bilgiler sağda. */
+export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }) {
   const s = useArchive()
   const [full, setFull] = useState(false)
   const [note, setNote] = useState(i.note || "")
@@ -48,9 +49,9 @@ export function Detail({ item: i }: { item: Item }) {
     if (t) toggleIn([i], "tags", t, true)
     setTag("")
   }
-  return (
-    <div className="flex flex-col gap-4">
-      {pic && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Pic item={i} large /><VideoMark item={i} /></div>}
+  const info = (
+    <div className={cn("flex flex-col gap-4", wide && "min-h-0 overflow-y-auto p-6 pt-14")}>
+      {pic && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Pic item={i} large /><VideoMark item={i} /></div>}
       <div>
         <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
         {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}
@@ -103,6 +104,13 @@ export function Detail({ item: i }: { item: Item }) {
         </div>
       )}
       <Button variant="ghost" size="sm" className="-ml-2.5 self-start text-muted-foreground" onClick={() => remove([i.id])}><Trash2 />Arşivden çıkar</Button>
+    </div>
+  )
+  if (!wide) return info
+  return (
+    <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", pic && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
+      {pic && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Pic item={i} large className="bg-transparent object-contain" /></div>}
+      {info}
     </div>
   )
 }

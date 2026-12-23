@@ -16,6 +16,7 @@ declare global {
   const Cat: {
     norm(s: string): string
     authorKey(i: Item): string
+    addNew(s: Settings, items: Item[]): Settings | null
     classify(s: Settings, items: Item[], cache?: Map<string, unknown>): Item[]
   }
   const Parse: { igDate(code: string): number; needsDetail(i: Item): boolean }
