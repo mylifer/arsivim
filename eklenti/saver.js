@@ -1,0 +1,168 @@
+"use strict";
+/* Gönderi silinse de elde kalsın diye: resimlerin büyük hâli, YouTube açıklamaları ve istenen videolar.
+   Hepsi bu bilgisayarda durur. İstekler çerezsizdir; yalnızca kullanıcı "Videoyu sakla" dediğinde ve başka yol
+   kalmadığında gönderinin kendi sayfası arkadaki bir sekmede açılır. */
+const PIC_HOSTS = ["https://pbs.twimg.com/*", "https://i.ytimg.com/*"];
+const X_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*"];
+const SAVE = { gap: { instagram: 6000, x: 900, youtube: 2500 }, fails: 8, room: 2e9, maxVideo: 600e6 };
+const dear = i => !!(i.fav || i.note || i.cols?.length);
+const plain = { credentials: "omit" };
+async function getBlob(url, type, ms = 30000) {
+  const r = await fetch(url, { ...plain, signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
+  if (Number(r.headers.get("content-length")) > SAVE.maxVideo) throw new Error("Video çok büyük.");
+  const b = await r.blob();
+  if (!b.type.startsWith(type)) throw Object.assign(new Error("beklenen türde değil"), { status: 404 });
+  return b;
+}
+// Bilgisayarda az yer kaldıysa saklama kendiliğinden durur.
+async function roomLeft() { const e = await navigator.storage.estimate().catch(() => null); return !e || e.quota - e.usage > SAVE.room; }
+
+/* X gönderisinin herkese açık gömme verisi: bütün resimleri, videosu ve görünmüyorsa nedeni. */
+async function xPublic(i) {
+  if (!(await mayUse({ origins: X_HOSTS.slice(0, 1) }))) return null;
+  const id = i.id.slice(2), token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
+  const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${token}`, { ...plain, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  if (r.status === 404) return { state: "gone" };
+  if (!r.ok) return { state: "blocked" };
+  return Parse.xEmbed(await r.json());
+}
+async function ytPublic(i) {
+  const r = await fetch(`https://www.youtube.com/watch?hl=en&v=${encodeURIComponent(i.id.slice(8))}`, { ...plain, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  return r.ok ? Parse.ytPage(await r.text()) : { state: "blocked" };
+}
+
+/* --- Büyük resimler ve YouTube açıklamaları --- */
+const bigUrl = u => /pbs\.twimg\.com\/media/.test(u) ? `${u.split("?")[0].replace(/\.(jpg|png)$/, "")}?format=${/png/.test(u) ? "png" : "jpg"}&name=large` : u;
+async function bigPics(i) {
+  let list = [];
+  if (i.platform === "youtube") {
+    const at = "https://i.ytimg.com/vi/" + i.id.slice(8);
+    for (const n of ["maxresdefault", "sddefault", "hqdefault"]) try { return [await getBlob(`${at}/${n}.jpg`, "image/")]; } catch (e) { if (e.status !== 404) throw e; }
+    return [];
+  }
+  if (i.platform === "instagram") {
+    const d = await fetchDetail(i);
+    if (d.state === "blocked" || d.state === "unknown") throw new Error("Instagram yanıt vermedi.");
+    if (d.kind && !i.kind) await DB.patch([i.id], { kind: d.kind });
+    list = d.pics || [];
+  } else {
+    if (!i.thumb) return [];
+    list = i.media || [];
+    if (!list.length && i.kind !== "video") list = (await xPublic(i).catch(() => null))?.pics || [];
+    if (!list.length) list = [i.thumb];
+  }
+  const out = [];
+  for (const u of list.slice(0, 20)) try { out.push(await getBlob(bigUrl(u), "image/")); } catch (e) { if (e.status !== 404) throw e; }
+  return out;
+}
+const lanes = new Set();
+async function saveLane(platform) {
+  if (lanes.has(platform)) return;
+  lanes.add(platform);
+  let fails = 0, done = 0;
+  const step = async work => {
+    try { await work(); fails = 0; } catch (e) { fails++; console.warn("Saklanamadı:", platform, e.message); }
+    if (++done % 20 === 0) notify();
+    await sleep(SAVE.gap[platform] * (0.8 + Math.random() * 0.4));
+  };
+  try {
+    for (;;) {
+      const s = await settingsNow();
+      if (!s.bigPics || s.bigPics === "off" || fails >= SAVE.fails || !(await roomLeft())) break;
+      const have = new Set(await DB.keys("big")), wants = i => s.bigPics === "all" || dear(i);
+      const list = (await DB.all()).filter(i => i.platform === platform && !i.hidden && wants(i) && (!have.has(i.id) || (platform === "youtube" && i.desc === undefined)) && !i.gone)
+        .sort((a, b) => dear(b) - dear(a) || b.order - a.order).slice(0, 100);
+      if (!list.length) break;
+      for (const i of list) {
+        if (fails >= SAVE.fails) break;
+        if (platform === "instagram") while (reading || [...scans.values()].some(x => x.platform === "instagram" && !x.finished)) await sleep(30000);
+        if (((await settingsNow()).bigPics || "off") !== s.bigPics) break;
+        await step(async () => {
+          if (!have.has(i.id)) {
+            const pics = await bigPics(i);
+            await DB.put("big", i.id, pics);
+            if (pics[0] && !(await DB.get("thumbs", i.id))) await DB.put("thumbs", i.id, await shrink(pics[0]));
+          }
+          if (platform === "youtube" && i.desc === undefined) { const d = await ytPublic(i); if (d.state === "blocked") throw new Error("YouTube yanıt vermedi."); await DB.patch([i.id], { desc: d.desc || "" }); }
+        });
+      }
+    }
+  } catch (e) { console.error(e); }
+  lanes.delete(platform);
+  if (done) notify();
+}
+
+/* --- Videolar --- */
+const grabs = new Map(); // sekme no -> beklenen gönderi
+browser.webRequest.onBeforeRequest.addListener(d => {
+  const g = grabs.get(d.tabId);
+  if (!g || (d.type !== "main_frame" && !/graphql|\/api\/v1\//.test(d.url))) return;
+  const f = browser.webRequest.filterResponseData(d.requestId), dec = new TextDecoder();
+  let body = "";
+  f.ondata = e => { f.write(e.data); body += dec.decode(e.data, { stream: true }); };
+  f.onstop = () => { f.close(); try { const u = Parse.videoIn(body + dec.decode(), g.item); if (u) g.found(u); } catch (e) { console.warn(e); } };
+}, { urls: ["https://www.instagram.com/*", "https://x.com/*", "https://api.x.com/*"], types: ["xmlhttprequest", "main_frame"] }, ["blocking"]);
+async function videoFromTab(item) {
+  const tab = await browser.tabs.create({ url: "about:blank", active: false });
+  try {
+    return await new Promise(ok => {
+      grabs.set(tab.id, { item, found: ok });
+      setTimeout(() => ok(""), 25000);
+      browser.tabs.update(tab.id, { url: item.url });
+    });
+  } finally { grabs.delete(tab.id); browser.tabs.remove(tab.id).catch(() => {}); }
+}
+const busyVideos = new Map();
+function saveVideo(id, quiet) {
+  if (!busyVideos.has(id)) busyVideos.set(id, takeVideo(id, quiet).finally(() => busyVideos.delete(id)));
+  return busyVideos.get(id);
+}
+async function takeVideo(id, quiet) {
+  const i = await DB.get("items", id);
+  if (!i || i.platform === "youtube") return { error: "Bu video saklanamıyor." };
+  if (!(await roomLeft())) return { error: "Bilgisayarında az yer kaldığı için video saklanmadı." };
+  try {
+    let url = i.platform === "x" ? i.video : "", gone = false;
+    if (!url) {
+      const d = await (i.platform === "x" ? xPublic(i) : fetchDetail(i)).catch(() => null);
+      url = d?.video; gone = d?.state === "gone";
+    }
+    if (!url && !quiet && !gone) url = await videoFromTab(i);
+    if (!url) return { error: gone ? "Gönderi artık açılmıyor, videosu alınamadı." : "Bu gönderide alınabilecek bir video bulunamadı." };
+    await DB.put("video", id, await getBlob(url, "video/", 300000));
+    await DB.patch([id], { kind: "video" });
+    notify();
+    return { ok: true };
+  } catch (e) { console.warn("Video alınamadı:", e); return { error: "Video indirilemedi. Biraz sonra yeniden dene." }; }
+}
+let favs = false;
+async function favVideos() {
+  if (favs) return;
+  favs = true;
+  try {
+    const have = new Set(await DB.keys("video"));
+    let fails = 0;
+    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
+      if (!(await settingsNow()).favVideo || fails >= 5) break;
+      const r = await saveVideo(i.id, true);
+      if (r.ok) fails = 0; else { fails++; await DB.patch([i.id], { videoTry: Date.now() }); }
+      await sleep(SAVE.gap.instagram);
+    }
+  } catch (e) { console.error(e); }
+  favs = false;
+}
+async function keepMedia() {
+  const s = await settingsNow();
+  if (s.favVideo) favVideos();
+  if (!s.bigPics || s.bigPics === "off") return;
+  saveLane("instagram");
+  if (await mayUse({ origins: PIC_HOSTS })) { saveLane("x"); saveLane("youtube"); }
+}
+browser.runtime.onMessage.addListener(m => {
+  if (m.type === "saveVideo") return saveVideo(m.id);
+  if (m.type === "keepMedia") return keepMedia();
+  if (m.type === "dropBig") return DB.clear("big").then(notify);
+});
+setTimeout(keepMedia, 45000);
+setInterval(keepMedia, HOUR);

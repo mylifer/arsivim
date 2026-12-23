@@ -84,7 +84,7 @@ export function Kitaplik() {
       <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>
         {open && (
           <DialogContent data-detail onPointerDownOutside={keepForToast} onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
-            className={cn("block overflow-visible p-0 outline-none [&>[data-slot=dialog-close]]:z-10 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-8 [&>[data-slot=dialog-close]]:place-items-center [&>[data-slot=dialog-close]]:rounded-full", hasPic(open, s.pics) ? "sm:max-w-[min(1080px,calc(100vw-9rem))]" : "sm:max-w-lg")}>
+            className={cn("block overflow-visible p-0 outline-none [&>[data-slot=dialog-close]]:z-10 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-8 [&>[data-slot=dialog-close]]:place-items-center [&>[data-slot=dialog-close]]:rounded-full", hasPic(open, s.pics) || s.videos.has(open.id) ? "sm:max-w-[min(1080px,calc(100vw-9rem))]" : "sm:max-w-lg")}>
             <DialogTitle className="sr-only">Gönderi</DialogTitle><DialogDescription className="sr-only">Seçili gönderinin ayrıntıları</DialogDescription>
             <div className="overflow-hidden rounded-lg"><Detail item={open} wide /></div>
             <Button variant="secondary" size="icon-lg" aria-label="Önceki gönderi" onClick={() => walk.step?.(-1)} className="absolute top-1/2 -left-14 hidden -translate-y-1/2 rounded-full shadow-lg md:inline-flex"><ChevronLeft className="size-5" /></Button>

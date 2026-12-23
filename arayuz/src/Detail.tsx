@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils"
 import { AT, body, colName, day, hasPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
-import { Pic, VideoMark } from "./Pic"
+import { Elsewhere, Media, VideoRow } from "./Media"
+import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
 import { RecipeDialog } from "./RecipeDialog"
 
@@ -27,12 +28,17 @@ export function CatSelect({ item }: { item: Item }) {
   )
 }
 
+const GONE = {
+  "": "Silinmiş ya da gizlenmiş olabilir.", deleted: "Gönderi silinmiş.", account: "Paylaşan hesap kapanmış ya da askıya alınmış.",
+  private: "Gizliye alınmış, yeniden açılabilir. Ayda bir yeniden bakılır.",
+}
 /** wide: resim solda büyük, bilgiler sağda. */
 export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }) {
   const s = useArchive()
   const [full, setFull] = useState(false)
   const [note, setNote] = useState(i.note || "")
   const [tag, setTag] = useState("")
+  const [about, setAbout] = useState(false)
   const [cook, setCook] = useState(false)
   const pending = useRef<{ id: string; note: string } | null>(null)
   const flush = () => {
@@ -41,12 +47,12 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
     pending.current = null
     patch([id], { note: note.trim() })
   }
-  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); return flush }, [i.id])
+  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); setAbout(false); return flush }, [i.id])
   useEffect(() => { const t = setTimeout(flush, 600); return () => clearTimeout(t) }, [note])
   const near = useMemo(() => similar(i, 6), [i.id, s.items.length])
   const allTags = useMemo(() => [...new Set(s.items.flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "tr")), [s.items])
   const head = title(i), text = body(i), long = text.length > head.length + 3 || head.length > 140
-  const pic = hasPic(i, s.pics)
+  const pic = hasPic(i, s.pics) || s.videos.has(i.id)
   const recipe = recipeOf(i)
   const addTag = (e: React.FormEvent) => {
     e.preventDefault()
@@ -56,14 +62,17 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   }
   const info = (
     <div className={cn("flex flex-col gap-4", wide && "min-h-0 overflow-y-auto p-6 pt-14")}>
-      {pic && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Pic item={i} large /><VideoMark item={i} /></div>}
+      {pic && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Media item={i} /></div>}
       <div>
         <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
         {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}
         {long && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setFull(!full)}>{full ? "Kısalt" : "Yazının tamamı"}</button>}
+        {i.desc && about && <p className="mt-2 max-h-72 overflow-y-auto text-sm whitespace-pre-line [overflow-wrap:anywhere]">{i.desc}</p>}
+        {i.desc && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setAbout(!about)}>{about ? "Açıklamayı kapat" : "Videonun açıklaması"}</button>}
         <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)].filter(Boolean).join(", ")}</p>
       </div>
-      {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. Silinmiş ya da gizlenmiş olabilir. Yazısı{pic && " ve resmi"} arşivinde duruyor.</span></p>}
+      {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. {GONE[i.goneWhy || ""]} Yazısı{s.videos.has(i.id) ? ", resmi ve videosu" : pic && " ve resmi"} arşivinde duruyor.</span></p>}
+      <div className="flex flex-wrap gap-2 empty:hidden"><VideoRow item={i} /><Elsewhere item={i} strong={!!i.gone} /></div>
       {recipe && <Button size="lg" onClick={() => setCook(true)}><ChefHat />Tarif olarak aç</Button>}
       {recipe && cook && <RecipeDialog item={i} recipe={recipe} onClose={() => setCook(false)} />}
       <div className="flex gap-2">
@@ -118,7 +127,7 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   if (!wide) return info
   return (
     <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", pic && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
-      {pic && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Pic item={i} large className="bg-transparent object-contain" /></div>}
+      {pic && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Media item={i} className="bg-transparent object-contain" /></div>}
       {info}
     </div>
   )

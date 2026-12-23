@@ -9,13 +9,13 @@ const DB = (() => {
   });
   function open() {
     return opening ||= new Promise((ok, no) => {
-      const r = indexedDB.open("arsivim", 1);
+      const r = indexedDB.open("arsivim", 2);
       r.onupgradeneeded = () => {
-        r.result.createObjectStore("items", { keyPath: "id" });
-        r.result.createObjectStore("thumbs");
-        r.result.createObjectStore("meta");
+        const make = (n, o) => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, o); };
+        make("items", { keyPath: "id" }); make("thumbs"); make("meta");
+        make("big"); make("video"); // büyük resimler (gönderi başına bir dizi) ve saklanan videolar
       };
-      r.onsuccess = () => ok(r.result);
+      r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opening = null; }; ok(r.result); };
       r.onerror = () => { opening = null; no(r.error); };
     });
   }
@@ -27,7 +27,7 @@ const DB = (() => {
       it.text = inc.text;
       if (inc.rich) it.rich = true;
     }
-    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail"]) if (!it[k] && inc[k]) it[k] = inc[k];
+    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail", "desc", "media", "video"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["fav", "later", "note", "place"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["lists", "tags", "cols"]) if (inc[k]) it[k] = [...new Set([...(it[k] || []), ...inc[k]])];
     return it;
@@ -81,6 +81,11 @@ const DB = (() => {
     for (const it of items) tx.objectStore("items").put(it);
     await finished;
   }
+  async function clear(store, key) {
+    const tx = (await open()).transaction(store, "readwrite"), finished = done(tx);
+    if (key === undefined) tx.objectStore(store).clear(); else tx.objectStore(store).delete(key);
+    await finished;
+  }
   async function all() { return wrap((await open()).transaction("items").objectStore("items").getAll()); }
   async function keys(store) { return wrap((await open()).transaction(store).objectStore(store).getAllKeys()); }
   async function scans() {
@@ -89,5 +94,5 @@ const DB = (() => {
     const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
     return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
   }
-  return { upsert, patch, get, put, putItems, all, keys, scans, merge };
+  return { upsert, patch, get, put, putItems, clear, all, keys, scans, merge };
 })();

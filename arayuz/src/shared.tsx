@@ -89,8 +89,8 @@ export function Empty() {
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
   const { reading: r, newVersion, live, settings, items } = useArchive()
-  const [told, setTold] = useState(() => localStorage.told === "1")
-  const offer = !told && items.length > 0 && !settings.backupOn && !settings.watchOn
+  const [told, setTold] = useState(() => localStorage.told === "2")
+  const offer = !told && items.length > 0 && !settings.bigPics
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
@@ -107,9 +107,9 @@ export function Notices({ className }: { className?: string }) {
     <div className={cn("grid gap-2", className)}>
       {newVersion && <div className={box}><span className="flex-1">Arşivim {newVersion} hazır. Arşivin olduğu gibi kalır.</span>
         <Button size="sm" id="updateBtn" onClick={async () => { if ((await browser.runtime.sendMessage({ type: "applyUpdate" })) === "scanning") toast("Tarama sürüyor. Bitince yeniden dene.") }}>Şimdi geç</Button></div>}
-      {offer && <div className={box}><span className="min-w-60 flex-1">Arşivin artık her hafta kendiliğinden yedeklenebilir, silinen gönderiler de işaretlenebilir. İkisini de bir kez açman yeterli.</span>
+      {offer && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
         <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
-        <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "1"; setTold(true) }}>Kapat</Button></div>}
+        <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>
         <Button size="sm" variant="outline" onClick={() => set({ panel: "scan" })}>Taramayı göster</Button></div>}
       {r && <div className={box}><span className="min-w-60 flex-1">{text}</span>

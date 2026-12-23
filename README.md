@@ -42,6 +42,16 @@ Taramadan sonra açıklamalar arka planda tek tek okunur (saatte yaklaşık 500 
 
 Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
+## Silinen gönderiler
+
+"…" menüsündeki Ayarlar'dan açılır:
+
+- **Silinen gönderileri işaretle:** Artık açılmayanları bulur, site söylüyorsa nedenini de yazar (silinmiş, gizliye alınmış, hesap kapanmış).
+- **Büyük resimleri sakla:** Resimleri tam boy, YouTube videolarının açıklamasını yazı olarak saklar.
+- **Favori videoları sakla:** X ve Instagram videolarını saklar. Tek bir video için gönderinin içindeki "Videoyu sakla"ya bas. YouTube videoları saklanmaz.
+
+"Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
+
 ## Yedek
 
 Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. "…" menüsündeki Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin. Geri yüklemek için dosyayı "Yenileri al" penceresinden ekle.

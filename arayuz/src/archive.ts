@@ -9,6 +9,7 @@ export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
+  desc?: string; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
@@ -17,7 +18,7 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean
 }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
@@ -29,7 +30,7 @@ export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings"
 
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>; live: Live[]
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
@@ -43,7 +44,7 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {}, live: [],
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [],
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
@@ -60,9 +61,9 @@ export const useArchive = () => useSyncExternalStore(subscribe, now)
 let guesses = new Map<string, unknown>()
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
-  const sig = `${i.text.length}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
   let h = hays.get(i.id)
-  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
@@ -103,7 +104,7 @@ export async function learn() {
 const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
 
 export async function load() {
-  const [saved, old, all, keys, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), DB.all(), DB.keys("thumbs"), DB.scans()])
+  const [saved, old, all, keys, videos, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), DB.all(), DB.keys("thumbs"), DB.keys("video"), DB.scans()])
   let settings = defaults(saved)
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
@@ -112,7 +113,7 @@ export async function load() {
   const wider = all.length ? Cat.addWords(grown || settings) : null
   if (wider) { before = Cat.classify(settings, items).filter(i => !i.cat).length; grown = wider }
   if (grown) { settings = grown; guesses = new Map(); await DB.put("meta", "settings", settings) }
-  set({ ready: true, settings, items: Cat.classify(settings, items, guesses, learned), pics: new Set(keys), scans })
+  set({ ready: true, settings, items: Cat.classify(settings, items, guesses, learned), pics: new Set(keys), videos: new Set(videos), scans })
   if (state.atlas) locate()
   learn()
 }
@@ -137,6 +138,7 @@ export async function patch(ids: string[], change: Partial<Item>) {
   const items = state.items.map(i => (hit.has(i.id) ? { ...i, ...change } : i))
   if ("manualCat" in change) reclassify(items)
   else set({ items })
+  if (change.fav || change.note) browser.runtime.sendMessage({ type: "keepMedia" }).catch(() => {})
 }
 // Liste alanlarında (etiket, koleksiyon) her gönderinin kendi değeri korunur.
 export async function toggleIn(items: Item[], key: "tags" | "cols", val: string, on: boolean) {

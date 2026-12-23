@@ -9,6 +9,7 @@ declare global {
     patch(ids: string[], change: Partial<Item>): Promise<void>
     upsert(batch: Item[]): Promise<{ id: string; isNew: boolean }[]>
     merge(old: Item, inc: Item): Item
+    clear(store: string, key?: string): Promise<void>
     all(): Promise<Item[]>
     keys(store: string): Promise<string[]>
     scans(): Promise<Record<string, Scan>>

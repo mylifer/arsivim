@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -17,7 +17,10 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items } = useArchive()
+  const { settings: s, saved, items, videos } = useArchive()
+  const [big, setBig] = useState({ n: 0, gb: 0 })
+  const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
+  useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
   const [busy, setBusy] = useState(false)
   const checked = items.filter(i => i.checked).length, gone = items.filter(i => i.gone).length
   async function save() {
@@ -37,6 +40,22 @@ function Body() {
     await saveSettings({ watchOn: on })
     if (on) browser.runtime.sendMessage({ type: "keep" })
   }
+  async function turnBig(v: string) {
+    if (v !== "off" && !(await browser.permissions.request({ origins: [...WATCH_HOSTS, "https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*"] }))) return void toast("İzin verilmediği için büyük resimler saklanmayacak.")
+    await saveSettings({ bigPics: v as "off" })
+    if (v !== "off") browser.runtime.sendMessage({ type: "keepMedia" })
+  }
+  async function turnVideo(on: boolean) {
+    if (on && !(await browser.permissions.request({ origins: ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*"] }))) return void toast("İzin verilmediği için videolar kendiliğinden saklanmayacak.")
+    await saveSettings({ favVideo: on })
+    if (on) browser.runtime.sendMessage({ type: "keepMedia" })
+  }
+  async function dropBig() {
+    if (!confirm(`Saklanan büyük resimler silinsin mi? Gönderilerin ve küçük resimleri kalır.`)) return
+    await saveSettings({ bigPics: "off" })
+    await browser.runtime.sendMessage({ type: "dropBig" })
+    measure()
+  }
   return (
     <>
       <DialogHeader><DialogTitle className="text-xl">Ayarlar</DialogTitle><DialogDescription>Burada açtıkların kendiliğinden çalışır, senin bir şey yapman gerekmez.</DialogDescription></DialogHeader>
@@ -54,13 +73,30 @@ function Body() {
               <SelectTrigger id="autoDays" className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent align="end"><SelectItem value="1">Her gün</SelectItem><SelectItem value="3">3 günde bir</SelectItem><SelectItem value="7">Haftada bir</SelectItem><SelectItem value="0">Kapalı</SelectItem></SelectContent>
             </Select>} />
-        <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın. Videoların kendisi saklanmaz."
+        <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın."
           control={<Switch id="watchOn" checked={!!s.watchOn} onCheckedChange={turnWatch} />}>
           {s.watchOn && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             <span id="watchState" className="font-medium">{!checked ? "Denetim birazdan başlayacak." : <>{num(checked)} / {num(items.length)} gönderiye bakıldı, {gone ? `${num(gone)} tanesi artık görünmüyor.` : "hepsi yerinde."}</>}</span>
             {gone > 0 && <Button size="sm" variant="secondary" onClick={() => { set({ panel: null }); go({ kind: "gone" }) }}>Göster</Button>}
           </div>}
         </Line>
+        <Line id="bigPics" title="Büyük resimleri sakla" text="Gönderi silinse de resimleri tam boy kalır, X ve Instagram’daki çoklu resimler dâhil. YouTube videolarının açıklamasını da saklar. Firefox açıkken yavaşça ilerler. Yer kaplayabilir, bilgisayarında az yer kalırsa kendiliğinden durur."
+          control={
+            <Select value={s.bigPics || "off"} onValueChange={turnBig}>
+              <SelectTrigger id="bigPics" className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent align="end"><SelectItem value="all">Bütün gönderiler</SelectItem><SelectItem value="fav">Yalnızca önemliler</SelectItem><SelectItem value="off">Kapalı</SelectItem></SelectContent>
+            </Select>}>
+          {s.bigPics === "fav" && <p className="mt-2 text-sm">Favorilerin, notun olanlar ve koleksiyonlarındakiler.</p>}
+          {big.n > 0 && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <span id="bigState" className="font-medium">{num(big.n)} gönderiye bakıldı. Arşivin toplam {big.gb.toLocaleString("tr", { maximumFractionDigits: big.gb < 1 ? 2 : 1 })} GB yer tutuyor.</span>
+            <Button size="sm" variant="secondary" onClick={dropBig}>Büyük resimleri sil</Button>
+          </div>}
+        </Line>
+        <Line id="favVideo" title="Favori videoları sakla" text="Favorilerine eklediğin X ve Instagram videolarını kendiliğinden saklar. Ötekileri gönderinin içindeki “Videoyu sakla” ile tek tek saklayabilirsin. YouTube kuralları izin vermediği için YouTube videoları saklanmaz."
+          control={<Switch id="favVideo" checked={!!s.favVideo} onCheckedChange={turnVideo} />}>
+          {videos.size > 0 && <p className="mt-2 text-sm font-medium">{num(videos.size)} video saklanıyor.</p>}
+        </Line>
+        <p className="text-sm text-muted-foreground">Büyük resimler ve videolar bu Firefox’ta durur, yedek dosyasına girmez. Çok önemli bir videoyu “Videoyu bilgisayara indir” ile ayrıca dosya olarak da alabilirsin.</p>
       </div>
     </>
   )

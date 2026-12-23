@@ -63,6 +63,56 @@ const Parse = (() => {
     return ids.map((pk, i) => igItem(igCode(pk), { thumb: byPk.get(pk) || (paired ? imgs[i] : "") }));
   }
 
+  // Gönderinin bütün resimleri ve en iyi videosu.
+  const bestVideo = vs => (vs || []).filter(v => /mp4/.test(v.content_type || v.type || "mp4") && /^https:/.test(v.url || v.src || "")).sort((a, b) => (b.bitrate || b.width || 0) - (a.bitrate || a.width || 0)).map(v => v.url || v.src)[0] || "";
+  function xMedia(list) {
+    const pics = list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video = list.map(m => bestVideo(m.video_info?.variants)).find(Boolean);
+    return { ...(pics.length > 1 && { media: pics }), ...(video && { video }) };
+  }
+  // X'in başka sitelere gömülen gönderi verisi. Gönderi yoksa nedenini de söyler.
+  function xEmbed(j) {
+    if (j?.__typename === "TweetTombstone" || j?.tombstone) {
+      const t = JSON.stringify(j);
+      return { state: "gone", why: /suspended|no longer exists/i.test(t) ? "account" : /limits who|protected/i.test(t) ? "private" : /deleted/i.test(t) ? "deleted" : "" };
+    }
+    if (!j?.id_str) return { state: "unknown" };
+    const list = j.mediaDetails || [];
+    return { state: "ok", pics: list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video: list.map(m => bestVideo(m.video_info?.variants)).find(Boolean) || bestVideo(j.video?.variants) };
+  }
+  // YouTube izleme sayfasından açıklama ya da videonun neden açılmadığı.
+  function ytPage(html) {
+    const at = html.search(/ytInitialPlayerResponse\s*=\s*\{/);
+    if (at < 0) return { state: "blocked" };
+    const from = html.indexOf("{", at);
+    let n = 0, q = false, end = from;
+    for (; end < html.length; end++) {
+      const c = html[end];
+      if (q) { if (c === "\\") end++; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === "{") n++; else if (c === "}" && !--n) break;
+    }
+    let j; try { j = JSON.parse(html.slice(from, end + 1)); } catch { return { state: "blocked" }; }
+    const st = j.playabilityStatus || {}, t = [st.reason, ...(st.messages || []), JSON.stringify(st.errorScreen || "")].join(" ");
+    if (/not a bot/i.test(t)) return { state: "blocked" };
+    if (j.videoDetails?.shortDescription !== undefined) return { state: "ok", desc: j.videoDetails.shortDescription.slice(0, 5000) };
+    if (/private/i.test(t)) return { state: "gone", why: "private" };
+    if (/terminated|account.{0,40}closed/i.test(t)) return { state: "gone", why: "account" };
+    if (st.status === "ERROR") return { state: "gone", why: /removed|copyright|violat/i.test(t) ? "deleted" : "" };
+    return { state: "ok" };
+  }
+  // Gönderinin kendi sayfasının verisinden videonun adresi.
+  function videoIn(body, item) {
+    const json = s => { try { return JSON.parse(s.replace(/^for \(;;\);/, "")); } catch { return null; } }, code = item.id.split(":")[1];
+    let parts = [json(body)];
+    if (!parts[0]) parts = /^\s*</.test(body) ? [...new DOMParser().parseFromString(body, "text/html").querySelectorAll('script[type="application/json"]')].map(s => json(s.textContent)) : body.split("\n").map(json);
+    let url = "";
+    for (const p of parts) walk(p, o => {
+      if (url) return true;
+      if (item.platform === "instagram") { if (o.code === code) url = [o, ...(o.carousel_media || [])].map(m => bestVideo(m.video_versions)).find(Boolean) || ""; }
+      else if (o.rest_id === code) url = xMedia(o.media_entities2 || (o.legacy?.extended_entities || o.legacy?.entities)?.media || []).video || "";
+      return !!url;
+    });
+    return url;
+  }
+
   const entities = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   function xTimeline(json) {
     const out = [];
@@ -75,13 +125,14 @@ const Parse = (() => {
       if (!r?.rest_id || !(n || l.full_text !== undefined)) return true;
       const u = r.core?.user_results?.result || {};
       const author = u.core?.screen_name || u.legacy?.screen_name || "";
-      const media = (n ? r.media_entities2 : (l.extended_entities || l.entities)?.media)?.[0];
+      const all = (n ? r.media_entities2 : (l.extended_entities || l.entities)?.media) || [], media = all[0];
       let text = r.note_tweet?.note_tweet_results?.result?.text || n?.full_text || l.full_text || "";
       for (const e of (n ? r.url_entities : l.entities?.urls) || []) if (e.url && e.expanded_url) text = text.split(e.url).join(e.expanded_url);
       out.push(xItem(r.rest_id, {
         text: entities(text.replace(/\s*https:\/\/t\.co\/\w+\s*$/, "")), rich: true,
         author, authorName: u.core?.name || u.legacy?.name || "",
         date: n?.created_at_ms || Date.parse(l.created_at) || xDate(r.rest_id), thumb: media?.media_url_https || "",
+        ...xMedia(all),
         kind: media ? (media.type === "photo" ? "photo" : "video") : "text",
       }));
       return true;
@@ -139,13 +190,17 @@ const Parse = (() => {
       for (const e of cap.querySelectorAll("br")) e.replaceWith("\n");
       text = cap.textContent.trim();
     }
-    if (!text) {
-      const m = html.match(/"contextJSON":("(?:[^"\\]|\\.)*")/);
-      try { text = JSON.parse(JSON.parse(m[1])).gql_data.shortcode_media.edge_media_to_caption.edges[0].node.text; } catch { /* açıklaması olmayan gönderi */ }
-    }
-    return { state: "ok", author, text, thumb: doc.querySelector(".EmbeddedMediaImage")?.getAttribute("src") || "" };
+    let post = null;
+    try { post = JSON.parse(JSON.parse(html.match(/"contextJSON":("(?:[^"\\]|\\.)*")/)[1])).gql_data.shortcode_media; } catch { /* veri her sayfada bulunmaz */ }
+    text ||= post?.edge_media_to_caption?.edges?.[0]?.node?.text || "";
+    const img = doc.querySelector(".EmbeddedMediaImage"), thumb = img?.getAttribute("src") || "";
+    const nodes = post ? [post, ...(post.edge_sidecar_to_children?.edges || []).map(e => e.node)] : [];
+    const best = (img?.getAttribute("srcset") || "").split(/,\s+(?=https)/).map(x => x.trim().split(/\s+/)).filter(x => x[0]).sort((a, b) => parseInt(b[1]) - parseInt(a[1]))[0]?.[0];
+    const pics = [...new Set((nodes.length > 1 ? nodes.slice(1) : nodes).map(n => n.display_url).filter(Boolean))], type = html.match(/data-media-type="Graph(\w+)"/)?.[1] || post?.__typename || "";
+    return { state: "ok", author, text, thumb, pics: pics.length ? pics : [best || thumb].filter(Boolean), video: nodes.map(n => n.video_url).find(Boolean) || "",
+      kind: /Video/.test(type) || post?.is_video ? "video" : /Sidecar/.test(type) ? "album" : /Image/.test(type) ? "photo" : "" };
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
+  return { igEmbed, xEmbed, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
 })();

@@ -50,7 +50,7 @@ async function backupIfDue() {
 /* --- Silinen ya da gizlenen gönderiler ---
    Her gönderinin herkese açık gömme bilgisi, çerezsiz ve yavaşça sorulur. Yalnızca açık bir "yok" yanıtı
    sayılır. Aynı sitede açılan bir gönderi görülmeden hiçbir şey işaretlenmez ki site arızası silinme sanılmasın. */
-const WATCH = { again: 120 * DAY, gap: 4000, rest: 6 * HOUR };
+const WATCH = { again: 120 * DAY, back: 30 * DAY, gap: 4000, rest: 6 * HOUR };
 const OEMBED = {
   youtube: i => "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(i.url),
   x: i => "https://publish.twitter.com/oembed?omit_script=1&url=" + encodeURIComponent("https://twitter.com/" + i.url.split("/").slice(3).join("/")),
@@ -59,8 +59,13 @@ const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*",
 async function stillThere(i) {
   if (i.platform === "instagram") return (await fetchDetail(i)).state;
   const r = await fetch(OEMBED[i.platform](i), { credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(20000) });
-  // 401 ve 403: gömmeye kapalı ya da korumalı hesap. Silindiği anlamına gelmez.
+  // 401 ve 403: gömmeye kapalı, korumalı ya da gizliye alınmış. YouTube'da hangisi olduğuna videonun sayfasından bakılır.
+  if (i.platform === "youtube" && (r.status === 401 || r.status === 403)) return (await ytPublic(i)).why === "private" ? "gone" : "ok";
   return r.ok || r.status === 401 || r.status === 403 ? "ok" : r.status === 404 ? "gone" : "blocked";
+}
+// Neden görünmüyor: "deleted", "private", "account" ya da site söylemiyorsa "".
+async function goneWhy(i) {
+  try { return (i.platform === "x" ? await xPublic(i) : i.platform === "youtube" ? await ytPublic(i) : null)?.why || ""; } catch { return ""; }
 }
 let watching = false;
 async function watch() {
@@ -77,7 +82,7 @@ async function watch() {
         const l = lane[p] ||= { queue: null, alive: false, waiting: [], until: 0, odd: 0 };
         if (Date.now() < l.until) continue;
         if (!l.queue?.length) {
-          const due = (await DB.all()).filter(i => i.platform === p && !i.hidden && Date.now() - (i.checked || 0) > WATCH.again && !l.waiting.includes(i.id));
+          const due = (await DB.all()).filter(i => i.platform === p && !i.hidden && Date.now() - (i.checked || 0) > (i.gone ? WATCH.back : WATCH.again) && !l.waiting.includes(i.id));
           // Karışık sıra: aynı hesabın art arda silinmiş gönderileri site arızası gibi görünmesin.
           l.queue = due.map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 300).map(x => x[1]);
           if (!l.queue.length) { l.until = Date.now() + WATCH.rest; continue; }
@@ -88,14 +93,14 @@ async function watch() {
         did = true;
         if (st === "ok") {
           l.alive = true; l.odd = 0;
-          await DB.patch([i.id], { checked: Date.now(), gone: 0 });
+          await DB.patch([i.id], { checked: Date.now(), gone: 0, goneWhy: "" });
           if (i.gone) notify();
         } else if (st === "gone") {
           l.waiting.push(i.id);
           if (!l.alive && l.waiting.length > 20) { l.waiting = []; l.until = Date.now() + WATCH.rest; }
         } else if (++l.odd >= 3) { l.odd = 0; l.queue = null; l.waiting = []; l.alive = false; l.until = Date.now() + WATCH.rest; }
         if (l.alive && l.waiting.length) {
-          for (const id of l.waiting) { const old = await DB.get("items", id); await DB.patch([id], { checked: Date.now(), gone: old?.gone || Date.now() }); }
+          for (const id of l.waiting) { const old = await DB.get("items", id); await DB.patch([id], { checked: Date.now(), gone: old?.gone || Date.now(), goneWhy: await goneWhy(old) }); }
           l.waiting = [];
           notify();
         }

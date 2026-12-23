@@ -307,6 +307,7 @@ async function readDetails() {
         if (d.author) change.author = d.author;
         if (d.text) Object.assign(change, { text: d.text, rich: true });
         if (d.thumb && !now?.thumb) change.thumb = d.thumb;
+        if (d.kind && !now?.kind) change.kind = d.kind;
         await DB.patch([item.id], change);
         if (d.thumb) wantThumb(item.id, d.thumb);
         browser.runtime.sendMessage({ type: "detail" }).catch(() => {});
