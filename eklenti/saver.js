@@ -46,14 +46,17 @@ async function bigPics(i) {
     if (d.state === "blocked" || d.state === "unknown") throw new Error("Instagram yanıt vermedi.");
     if (d.kind && !i.kind) await DB.patch([i.id], { kind: d.kind });
     list = d.pics || [];
+  } else if (i.platform === "web") {
+    return [];
   } else {
-    if (!i.thumb) return [];
+    if (!i.thumb && !i.thread?.length) return [];
     list = i.media || [];
-    if (!list.length && i.kind !== "video") list = (await xPublic(i).catch(() => null))?.pics || [];
-    if (!list.length) list = [i.thumb];
+    if (!list.length && i.thumb && i.kind !== "video") list = (await xPublic(i).catch(() => null))?.pics || [];
+    if (!list.length && i.thumb) list = [i.thumb];
+    if (i.thread?.length) list = [...new Set([...list, ...i.thread.flatMap(t => t.pics || [])])];
   }
   const out = [];
-  for (const u of list.slice(0, 20)) try { out.push(await getBlob(bigUrl(u), "image/")); } catch (e) { if (e.status !== 404) throw e; }
+  for (const u of list.slice(0, 40)) try { out.push(await getBlob(bigUrl(u), "image/")); } catch (e) { if (e.status !== 404) throw e; }
   return out;
 }
 const lanes = new Set();
@@ -101,17 +104,43 @@ browser.webRequest.onBeforeRequest.addListener(d => {
   const f = browser.webRequest.filterResponseData(d.requestId), dec = new TextDecoder();
   let body = "";
   f.ondata = e => { f.write(e.data); body += dec.decode(e.data, { stream: true }); };
-  f.onstop = () => { f.close(); try { const u = Parse.videoIn(body + dec.decode(), g.item); if (u) g.found(u); } catch (e) { console.warn(e); } };
+  f.onstop = () => { f.close(); try { g.read(body + dec.decode()); } catch (e) { console.warn(e); } };
 }, { urls: ["https://www.instagram.com/*", "https://x.com/*", "https://api.x.com/*"], types: ["xmlhttprequest", "main_frame"] }, ["blocking"]);
 async function videoFromTab(item) {
   const tab = await browser.tabs.create({ url: "about:blank", active: false });
   try {
     return await new Promise(ok => {
-      grabs.set(tab.id, { item, found: ok });
+      grabs.set(tab.id, { read: body => { const u = Parse.videoIn(body, item); if (u) ok(u); } });
       setTimeout(() => ok(""), 25000);
       browser.tabs.update(tab.id, { url: item.url });
     });
   } finally { grabs.delete(tab.id); browser.tabs.remove(tab.id).catch(() => {}); }
+}
+/* Tweet zinciri: gönderinin sayfası arkada açılır, X'in gönderdiği yanıtlardan yazarın kendi devamları toplanır. */
+async function takeThread(id) {
+  const item = await DB.get("items", id);
+  if (!item) return { error: "Gönderi bulunamadı." };
+  const jsons = [], tab = await browser.tabs.create({ url: "about:blank", active: false });
+  let chain = [], last = Date.now();
+  grabs.set(tab.id, { read: body => {
+    for (const part of [body, ...body.split("\n")]) try { jsons.push(JSON.parse(part)); if (part === body) break; } catch { /* tek parça değil */ }
+    const now = Parse.xThread(jsons, item);
+    if (now.length > chain.length || !chain.length) last = Date.now();
+    chain = now;
+  } });
+  try {
+    await browser.tabs.update(tab.id, { url: item.url });
+    const start = Date.now();
+    while (Date.now() - start < 60000 && Date.now() - last < (chain.length ? 6000 : 25000)) {
+      await sleep(1500);
+      if (chain.length) await browser.tabs.executeScript(tab.id, { code: "scrollTo(0, document.documentElement.scrollHeight)" }).catch(() => {});
+    }
+  } catch (e) { console.warn(e); } finally { grabs.delete(tab.id); browser.tabs.remove(tab.id).catch(() => {}); }
+  if (!chain.length) return { error: "X bu gönderiyi göstermedi. X'te oturumunun açık olduğuna bakıp yeniden dene." };
+  await DB.patch([id], { thread: chain.length > 1 ? chain : [], chain: chain.length > 1 });
+  if (chain.length > 1) { await DB.clear("big", id); keepMedia(); }
+  notify();
+  return { n: chain.length };
 }
 const busyVideos = new Map();
 function saveVideo(id, quiet) {
@@ -120,7 +149,7 @@ function saveVideo(id, quiet) {
 }
 async function takeVideo(id, quiet) {
   const i = await DB.get("items", id);
-  if (!i || i.platform === "youtube") return { error: "Bu video saklanamıyor." };
+  if (!i || i.platform === "youtube" || i.platform === "web") return { error: "Bu video saklanamıyor." };
   if (!(await roomLeft())) return { error: "Bilgisayarında az yer kaldığı için video saklanmadı." };
   try {
     let url = i.platform === "x" ? i.video : "", gone = false;
@@ -143,7 +172,7 @@ async function favVideos() {
   try {
     const have = new Set(await DB.keys("video"));
     let fails = 0;
-    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
+    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && i.platform !== "web" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
       if (!(await settingsNow()).favVideo || fails >= 5) break;
       const r = await saveVideo(i.id, true);
       if (r.ok) fails = 0; else { fails++; await DB.patch([i.id], { videoTry: Date.now() }); }
@@ -161,6 +190,7 @@ async function keepMedia() {
 }
 browser.runtime.onMessage.addListener(m => {
   if (m.type === "saveVideo") return saveVideo(m.id);
+  if (m.type === "takeThread") return takeThread(m.id);
   if (m.type === "keepMedia") return keepMedia();
   if (m.type === "dropBig") return DB.clear("big").then(notify);
 });

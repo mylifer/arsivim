@@ -77,7 +77,7 @@ const Parse = (() => {
     }
     if (!j?.id_str) return { state: "unknown" };
     const list = j.mediaDetails || [];
-    return { state: "ok", pics: list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video: list.map(m => bestVideo(m.video_info?.variants)).find(Boolean) || bestVideo(j.video?.variants) };
+    return { state: "ok", text: entities(j.text || "").replace(/\s*https:\/\/t\.co\/\w+\s*$/, ""), author: j.user?.screen_name || "", name: j.user?.name || "", thumb: list[0]?.media_url_https || "", pics: list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video: list.map(m => bestVideo(m.video_info?.variants)).find(Boolean) || bestVideo(j.video?.variants) };
   }
   // YouTube izleme sayfasından açıklama ya da videonun neden açılmadığı.
   function ytPage(html) {
@@ -92,7 +92,7 @@ const Parse = (() => {
     let j; try { j = JSON.parse(html.slice(from, end + 1)); } catch { return { state: "blocked" }; }
     const st = j.playabilityStatus || {}, t = [st.reason, ...(st.messages || []), JSON.stringify(st.errorScreen || "")].join(" ");
     if (/not a bot/i.test(t)) return { state: "blocked" };
-    if (j.videoDetails?.shortDescription !== undefined) return { state: "ok", desc: j.videoDetails.shortDescription.slice(0, 5000) };
+    if (j.videoDetails?.shortDescription !== undefined) return { state: "ok", title: j.videoDetails.title || "", author: j.videoDetails.author || "", date: Date.parse(j.microformat?.playerMicroformatRenderer?.publishDate) || 0, desc: j.videoDetails.shortDescription.slice(0, 5000) };
     if (/private/i.test(t)) return { state: "gone", why: "private" };
     if (/terminated|account.{0,40}closed/i.test(t)) return { state: "gone", why: "account" };
     if (st.status === "ERROR") return { state: "gone", why: /removed|copyright|violat/i.test(t) ? "deleted" : "" };
@@ -114,7 +114,29 @@ const Parse = (() => {
   }
 
   const entities = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  function xTimeline(json) {
+  // Yanıtlanan gönderinin numarası (alıntılanan gönderinin içine bakılmaz).
+  function replyTo(r) {
+    let id = "";
+    walk(r, (o, k) => {
+      if (id || /quoted|retweeted/.test(k)) return true;
+      id = o.in_reply_to_status_id_str || o.in_reply_to_tweet_id_str || o.reply_to_results?.rest_id || "";
+      return !!id;
+    });
+    return String(id);
+  }
+  /* Zincir: gönderiyi yazanın birbirine bağlı kendi gönderileri, baştan sona. */
+  function xThread(jsons, item) {
+    const all = new Map();
+    for (const j of jsons) xTimeline(j, (i, r) => all.set(i.id, { ...i, to: "x:" + replyTo(r) }));
+    const me = all.get(item.id);
+    if (!me) return [];
+    const mine = i => i && i.author === me.author, chain = new Set([me.id]);
+    for (let i = all.get(me.to); mine(i) && !chain.has(i.id); i = all.get(i.to)) chain.add(i.id);
+    for (let n = -1; n !== chain.size;) { n = chain.size; for (const i of all.values()) if (mine(i) && chain.has(i.to)) chain.add(i.id); }
+    return [...chain].map(id => all.get(id)).sort((a, b) => a.date - b.date || (BigInt(a.id.slice(2)) < BigInt(b.id.slice(2)) ? -1 : 1))
+      .map(i => ({ id: i.id, text: i.text, ...(i.thumb && { pics: i.media || [i.thumb] }) }));
+  }
+  function xTimeline(json, seen) {
     const out = [];
     walk(json, o => {
       if (!o.tweet_results) return false;
@@ -134,7 +156,9 @@ const Parse = (() => {
         date: n?.created_at_ms || Date.parse(l.created_at) || xDate(r.rest_id), thumb: media?.media_url_https || "",
         ...xMedia(all),
         kind: media ? (media.type === "photo" ? "photo" : "video") : "text",
+        ...((l.self_thread || r.self_thread) && { chain: true }),
       }));
+      seen?.(out[out.length - 1], r);
       return true;
     });
     return out;
@@ -202,5 +226,5 @@ const Parse = (() => {
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xEmbed, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
+  return { igEmbed, xThread, xEmbed, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
 })();

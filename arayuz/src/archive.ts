@@ -4,12 +4,12 @@ import { toast } from "sonner"
 import { recipeOf } from "./recipe"
 import { findPlace, label, loadAtlas, path, type Atlas, type Place } from "./places"
 
-export type Platform = "instagram" | "youtube" | "x"
+export type Platform = "instagram" | "youtube" | "x" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
-  desc?: string; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
+  desc?: string; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
@@ -37,9 +37,9 @@ export type State = {
   open: string | null; picked: Set<string>; panel: Panel
 }
 
-export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X" }
+export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X", web: "Diğer siteler" }
 // "Instagram’da aç" gibi yazılar için
-export const AT: Record<Platform, string> = { instagram: "Instagram’da", youtube: "YouTube’da", x: "X’te" }
+export const AT: Record<Platform, string> = { instagram: "Instagram’da", youtube: "YouTube’da", x: "X’te", web: "Sitede" }
 export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
@@ -61,9 +61,9 @@ export const useArchive = () => useSyncExternalStore(subscribe, now)
 let guesses = new Map<string, unknown>()
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
-  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
   let h = hays.get(i.id)
-  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
@@ -312,7 +312,7 @@ export function locate() {
 export async function setPlace(i: Item, id: string) { await patch([i.id], { place: id }); await locate() }
 
 /* ---------- Gönderi bilgileri ---------- */
-export const hasPic = (i: Item, pics: Set<string>) => !!i.thumb && (i.platform !== "instagram" || pics.has(i.id))
+export const hasPic = (i: Item, pics: Set<string>) => (!!i.thumb && i.platform !== "instagram") || ((!!i.thumb || i.platform === "web") && pics.has(i.id))
 export const who = (i: Item) => (i.platform === "youtube" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
 export function body(i: Item) {
   return i.text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")

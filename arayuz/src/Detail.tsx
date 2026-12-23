@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { AT, body, colName, day, hasPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
-import { Elsewhere, Media, VideoRow } from "./Media"
+import { Elsewhere, Media, Thread, VideoRow } from "./Media"
 import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
 import { RecipeDialog } from "./RecipeDialog"
@@ -69,10 +69,11 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
         {long && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setFull(!full)}>{full ? "Kısalt" : "Yazının tamamı"}</button>}
         {i.desc && about && <p className="mt-2 max-h-72 overflow-y-auto text-sm whitespace-pre-line [overflow-wrap:anywhere]">{i.desc}</p>}
         {i.desc && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setAbout(!about)}>{about ? "Açıklamayı kapat" : "Videonun açıklaması"}</button>}
-        <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)].filter(Boolean).join(", ")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : i.platform === "web" && !i.date ? "" : day(i.date)].filter(Boolean).join(", ")}</p>
       </div>
       {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. {GONE[i.goneWhy || ""]} Yazısı{s.videos.has(i.id) ? ", resmi ve videosu" : pic && " ve resmi"} arşivinde duruyor.</span></p>}
-      <div className="flex flex-wrap gap-2 empty:hidden"><VideoRow item={i} /><Elsewhere item={i} strong={!!i.gone} /></div>
+      <div className="flex flex-wrap gap-2 empty:hidden"><VideoRow item={i} />{!i.thread?.length && <Thread item={i} />}<Elsewhere item={i} strong={!!i.gone} /></div>
+      {!!i.thread?.length && <Thread item={i} />}
       {recipe && <Button size="lg" onClick={() => setCook(true)}><ChefHat />Tarif olarak aç</Button>}
       {recipe && cook && <RecipeDialog item={i} recipe={recipe} onClose={() => setCook(false)} />}
       <div className="flex gap-2">

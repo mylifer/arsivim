@@ -15,6 +15,7 @@ async function stored(id: string) {
   return urls.get(id)!
 }
 function remote(i: Item, large: boolean) {
+  if (!i.thumb) return ""
   if (i.platform !== "x" || !/pbs\.twimg\.com\/media/.test(i.thumb!)) return i.thumb!
   return `${i.thumb!.split("?")[0].replace(/\.(jpg|png)$/, "")}?format=${/png/.test(i.thumb!) ? "png" : "jpg"}&name=${large ? "large" : "small"}`
 }
@@ -22,14 +23,14 @@ function remote(i: Item, large: boolean) {
 /** Gönderinin resmi. Resmi yoksa yazısı, kategorisinin renginde bir karede görünür. */
 export const Pic = memo(function Pic({ item, large = false, plain = false, className, onFail }: { item: Item; large?: boolean; plain?: boolean; className?: string; onFail?: () => void }) {
   const ok = hasPic(item, now().pics), ig = item.platform === "instagram"
-  const [src, setSrc] = useState(() => (!ok ? "" : ig ? urls.get(item.id) || "" : remote(item, large)))
+  const [src, setSrc] = useState(() => (!ok ? "" : ig || item.platform === "web" ? urls.get(item.id) || "" : remote(item, large)))
   const [bad, setBad] = useState(false)
   // Silinmiş gönderinin resmi sitede de olmayabilir: saklanan kopyası gösterilir.
   const fallBack = () => { if (!ig && !src.startsWith("blob:") && now().pics.has(item.id)) stored(item.id).then(setSrc); else { setBad(true); onFail?.() } }
   useEffect(() => {
     setBad(false)
     if (!ok) return setSrc("")
-    if (!ig && !(item.gone && now().pics.has(item.id))) return setSrc(remote(item, large))
+    if (!ig && !((item.gone || item.platform === "web") && now().pics.has(item.id))) return setSrc(remote(item, large))
     let on = true
     stored(item.id).then(u => on && setSrc(u))
     return () => { on = false }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, Search, Trash2, Video } from "lucide-react"
+import { ListTree, ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, Search, Trash2, Video } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -41,7 +41,7 @@ export function VideoRow({ item: i }: { item: Item }) {
   const { videos } = useArchive()
   const [, redraw] = useState(0)
   const kept = videos.has(i.id)
-  if (i.platform === "youtube" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
+  if (i.platform === "youtube" || i.platform === "web" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
   async function save() {
     // İzin penceresi yalnızca doğrudan tıklamayla açılabilir.
     if (i.platform === "x" && !(await browser.permissions.request({ origins: ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"] }))) return void toast("İzin verilmediği için video alınamadı.")
@@ -70,6 +70,35 @@ export function VideoRow({ item: i }: { item: Item }) {
   return <Button variant="secondary" size="sm" className="self-start" disabled={on} onClick={save}>{on ? <LoaderCircle className="animate-spin" /> : <Video />}{on ? "Video alınıyor…" : "Videoyu sakla"}</Button>
 }
 
+const reading = new Set<string>()
+const looksLong = (t: string) => /🧵|👇|⬇️|\b1\s?[/)]|\b(zincir|flood|thread)\b/i.test(t)
+/** X'te birbirinin devamı olan gönderiler. */
+export function Thread({ item: i }: { item: Item }) {
+  const [, redraw] = useState(0)
+  const [open, setOpen] = useState(false)
+  useEffect(() => setOpen(false), [i.id])
+  if (i.platform !== "x") return null
+  async function take() {
+    // X'in yeni sitesi veriyi api.x.com adresinden alır.
+    await browser.permissions.request({ origins: ["https://api.x.com/*"] }).catch(() => {})
+    reading.add(i.id); redraw(n => n + 1)
+    const r = await browser.runtime.sendMessage({ type: "takeThread", id: i.id }).catch(() => null)
+    reading.delete(i.id)
+    if (r?.n) await load()
+    toast(r?.n > 1 ? `Zincirin ${r.n} gönderisi arşivinde.` : r?.n ? "Bu gönderinin devamı yok." : r?.error || "Zincir alınamadı.")
+    redraw(n => n + 1)
+  }
+  const on = reading.has(i.id), n = i.thread?.length || 0
+  if (n > 1) return (
+    <div>
+      <button type="button" aria-expanded={open} className="text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setOpen(!open)}>{open ? "Zinciri kapat" : `Zincirin tamamını oku (${n} gönderi)`}</button>
+      {open && <ol className="mt-2 grid max-h-96 gap-3 overflow-y-auto border-l-2 pl-3.5 text-sm">{i.thread!.map(t => <li key={t.id} className="whitespace-pre-line [overflow-wrap:anywhere]">{t.text || "Yalnızca resim ya da video"}</li>)}</ol>}
+    </div>
+  )
+  if (i.gone || i.thread) return null
+  return <Button variant={i.chain || looksLong(i.text) ? "secondary" : "ghost"} size="sm" className="self-start" disabled={on} onClick={take}>{on ? <LoaderCircle className="animate-spin" /> : <ListTree />}{on ? "Zincir okunuyor…" : i.chain ? "Zincirin tamamını al" : "Devamı varsa al"}</Button>
+}
+
 const words = (i: Item, n: number) => i.text.replace(/https?:\/\/\S+|[#@][\p{L}\p{N}_.]+/gu, " ").split(/\s+/).filter(Boolean).slice(0, n).join(" ")
 /** Silinen gönderinin kopyasını başka yerlerde arar. Yalnızca tıklanınca, yeni sekmede açılır. */
 export function Elsewhere({ item: i, strong }: { item: Item; strong?: boolean }) {
@@ -78,7 +107,7 @@ export function Elsewhere({ item: i, strong }: { item: Item; strong?: boolean })
   if (i.platform === "youtube" && text) to.push(["Aynı videoyu YouTube’da ara", "https://www.youtube.com/results?search_query=" + encodeURIComponent(text)])
   if (i.platform === "x" && text) to.push(["Yazısını X’te ara", "https://x.com/search?f=live&q=" + encodeURIComponent(`"${words(i, 7)}"`)])
   if (text) to.push(["Google’da ara", "https://www.google.com/search?q=" + encodeURIComponent(i.platform === "youtube" ? `${text} ${i.author}` : text)], ["Google Görseller’de ara", "https://www.google.com/search?udm=2&q=" + encodeURIComponent(text)])
-  if (i.author && i.platform !== "youtube") to.push([`@${i.author} hesabına git`, (i.platform === "x" ? "https://x.com/" : "https://www.instagram.com/") + i.author])
+  if (i.author && (i.platform === "x" || i.platform === "instagram")) to.push([`@${i.author} hesabına git`, (i.platform === "x" ? "https://x.com/" : "https://www.instagram.com/") + i.author])
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button size="sm" variant={strong ? "default" : "outline"} className="self-start"><Search />Başka yerde bul<ChevronDown /></Button></DropdownMenuTrigger>

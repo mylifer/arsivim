@@ -42,6 +42,10 @@ Taramadan sonra açıklamalar arka planda tek tek okunur (saatte yaklaşık 500 
 
 Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
+## Başka sitelerden eklemek
+
+Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi seç. Bağlantıya sağ tıklarsan bağlantının gittiği sayfa, yazı seçip sağ tıklarsan seçtiğin yazı da eklenir. Bunlar "Diğer siteler" platformunda durur. Uzun bir tweet zincirini, gönderinin içindeki "Zincirin tamamını al" ile tek parça saklayabilirsin.
+
 ## Silinen gönderiler
 
 "…" menüsündeki Ayarlar'dan açılır:
