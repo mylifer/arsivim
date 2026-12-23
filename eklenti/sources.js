@@ -14,7 +14,7 @@ const SOURCES = [
   { key: "yt-saved", platform: "youtube", list: "saved", label: "Daha sonra izle", playlist: "WL",
     url: () => "https://www.youtube.com/playlist?list=WL", path: "^/playlist" },
   // Kullanıcının kendi oynatma listelerini bulur; bulunan her liste ayrı bir kaynak olur.
-  { key: "yt-lists", platform: "youtube", list: "saved", label: "Oynatma listelerini bul", finder: true,
+  { key: "yt-lists", platform: "youtube", list: "saved", label: "Oynatma listelerim", finder: true,
     url: () => "https://www.youtube.com/feed/playlists", path: "^/feed/" },
 ];
 

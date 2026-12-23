@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { Fragment, useRef, useState } from "react"
 import { CircleAlert, CircleCheck, CircleDashed, CirclePause, Clock, ExternalLink, FileDown, LoaderCircle, MoreHorizontal, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -31,7 +31,7 @@ const HALF: Record<string, string> = {
 function status(src: Source, r: Scan | undefined, l: Live | undefined): { tone: Tone; tag: string; text: string } {
   if (l) return l.state === "wait" ? { tone: "wait", tag: "Sırada", text: "Öndeki sayfa bitince başlayacak." }
     : { tone: l.state === "run" ? "live" : "half", tag: l.state === "run" ? "Taranıyor" : l.state === "login" ? "Giriş gerekli" : l.state === "limited" ? "Ara verdi" : "Duraklatıldı", text: liveText(l).replace(/^Taranıyor\. /, "") }
-  if (!r) return { tone: "none", tag: src.by ? "İsteğe bağlı" : "Alınmadı", text: src.finder ? "Videolarını kaydettiğin listeleri bulur, sonra hepsini sırayla alır." : src.by ? `${src.by} kanalının listesi. İstersen alabilirsin.` : "Bu sayfaya henüz bakılmadı." }
+  if (!r) return { tone: "none", tag: src.by ? "İsteğe bağlı" : "Alınmadı", text: src.finder ? "Kendi açtığın listeleri bulur, sonra hepsini sırayla alır." : src.by ? `${src.by} kanalının listesi. İstersen alabilirsin.` : "Bu sayfaya henüz bakılmadı." }
   const bad = !["end", "caughtup"].includes(r.reason), seen = `Son bakış ${ago(r.last)}`
   if (!r.fullDone && !r.found && !["stopped", "left"].includes(r.reason)) return { tone: "half", tag: "Alınamadı", text: `${HALF[["error", "blocked"].includes(r.reason) ? r.reason : "empty"]} ${seen}.` }
   if (!r.fullDone) return { tone: "half", tag: "Yarım", text: `${HALF[r.reason]} ${r.found ? `${num(r.found)} gönderi alındı, daha eskileri eksik olabilir. ` : ""}${seen}.` }
@@ -70,6 +70,11 @@ function ScanBody() {
   for (const i of s.items) for (const l of i.lists) counts.set(i.platform + l, (counts.get(i.platform + l) || 0) + 1)
   // YouTube'un kaydedilenleri birçok listeden gelir: her listenin kendi sayısı taramadan bilinir.
   const count = ({ key, platform, list }: Source) => (key === "yt-lists" ? 0 : platform === "youtube" && list === "saved" ? s.scans[key]?.total : counts.get(platform + list)) || 0
+
+  // YouTube'da "Kaydet" ile saklananlar tek satırda toplanır: Daha sonra izle ve oynatma listeleri.
+  const kept = main.filter(r => r.src.platform === "youtube" && r.src.list === "saved"), keptDone = kept.filter(r => r.tone === "done").length
+  const group: { tone: Tone; tag: string } = kept.some(r => r.tone === "live") ? { tone: "live", tag: "Taranıyor" } : kept.some(r => r.tone === "wait") ? { tone: "wait", tag: "Sırada" }
+    : keptDone === kept.length ? { tone: "done", tag: "Tamam" } : kept.every(r => r.tone === "none") ? { tone: "none", tag: "Alınmadı" } : { tone: "half", tag: `${keptDone} / ${kept.length} tamam` }
 
   async function run(list: Source[], mode?: "full") {
     const igUser = cleanUser(user.current!.value)
@@ -125,17 +130,22 @@ function ScanBody() {
       {active && active.state !== "run" && <p role="status" className="flex items-center gap-2.5 rounded-xl bg-secondary px-4 py-3 text-sm"><CirclePause className="size-4.5 shrink-0 text-warn" aria-hidden />{active.state === "hidden" ? "Tarama, sekmesi önde değilken ilerlemez. Sürmesi için “Tarama sekmesine git”e bas." : liveText(active)}</p>}
       </div>
       <div className="grid min-h-0 gap-6 overflow-y-auto px-6 py-5">
-      <div className="grid items-start gap-x-6 gap-y-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-x-6 gap-y-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
       {(["instagram", "x", "youtube"] as Platform[]).map(p => {
         const mine = rows.filter(r => r.src.platform === p), f = s.scans["file-" + p]
         return (
-          <section key={p} aria-label={PLATFORMS[p]} className={cn("min-w-0", p === "youtube" && "lg:col-start-2 lg:row-span-2 lg:row-start-1")}>
+          <section key={p} aria-label={PLATFORMS[p]} className={cn("min-w-0", p === "youtube" && "md:col-start-2 md:row-span-2 md:row-start-1")}>
             <h3 className="mb-2 flex items-baseline justify-between font-semibold">{PLATFORMS[p]}<span className="text-[13px] font-medium text-muted-foreground">{mine.filter(r => !r.src.by && r.tone === "done").length} / {mine.filter(r => !r.src.by).length} tamam</span></h3>
             <ul className="divide-y rounded-xl border">
               {mine.map(({ src, tone, tag, text }) => {
-                const r = s.scans[src.key], n = count(src)
-                return (
-                  <Row key={src.key} id={src.key} tone={tone} tag={tag} label={src.label} text={text} n={n}>
+                const r = s.scans[src.key], n = count(src), sub = p === "youtube" && src.list === "saved"
+                return (<Fragment key={src.key}>
+                  {src.key === "yt-saved" && (
+                    <Row id="yt-all" tone={group.tone} tag={group.tag} label="Kaydedilenler" text="“Kaydet” ile sakladığın videolar: Daha sonra izle ve oynatma listelerin." n={counts.get("youtubesaved") || 0}>
+                      {group.tone !== "live" && group.tone !== "wait" && <Button size="sm" data-main variant="outline" onClick={() => run([...kept.filter(x => !x.src.key.startsWith("yt-pl-")), ...kept.filter(x => x.src.key.startsWith("yt-pl-"))].map(x => x.src))}>{keptDone ? "Yenileri al" : "Al"}</Button>}
+                    </Row>
+                  )}
+                  <Row sub={sub} id={src.key} tone={tone} tag={tag} label={src.label} text={text} n={n}>
                     {tone === "live" || tone === "wait" || byKey.has(src.key) ? null : <>
                       <Button size="sm" data-main variant="outline" onClick={() => run([src])}>{src.finder ? (r ? "Yeniden bul" : "Listelerimi bul") : r?.fullDone ? "Yenileri al" : r ? "Yeniden dene" : "Al"}</Button>
                       <DropdownMenu>
@@ -147,7 +157,7 @@ function ScanBody() {
                       </DropdownMenu>
                     </>}
                   </Row>
-                )
+                </Fragment>                )
               })}
               {p !== "youtube" && (
                 <Row id={"file-" + p} tone={f ? "done" : "none"} tag={f ? "Eklendi" : "İsteğe bağlı"} label="En eskiler, arşiv dosyasından" n={f?.found || 0}
@@ -191,12 +201,12 @@ function ScanBody() {
   )
 }
 
-function Row({ id, tone, tag, label, text, n, children }: { id: string; tone: Tone; tag: string; label: string; text: string; n: number; children: React.ReactNode }) {
+function Row({ sub, id, tone, tag, label, text, n, children }: { sub?: boolean; id: string; tone: Tone; tag: string; label: string; text: string; n: number; children: React.ReactNode }) {
   const Icon = ICON[tone]
   return (
-    <li data-src={id} data-tone={tone} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5">
+    <li data-src={id} data-tone={tone} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5", sub && "bg-muted/50 pl-9")}>
       <Icon className={cn("size-5.5 shrink-0", INK[tone], tone === "live" && "animate-spin")} aria-hidden />
-      <div className="min-w-40 flex-1">
+      <div className={cn("flex-1", sub ? "min-w-36" : "min-w-40")}>
         <p className="flex flex-wrap items-baseline gap-x-2.5"><span className="font-semibold [overflow-wrap:anywhere]">{label}</span><span className={cn("text-[13px] font-semibold", INK[tone])}>{tag}</span></p>
         <p className="text-[13px] text-muted-foreground">{text}</p>
       </div>
