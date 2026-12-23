@@ -13,11 +13,14 @@ declare global {
     keys(store: string): Promise<string[]>
     scans(): Promise<Record<string, Scan>>
   }
+  type Learned = Map<string, { cat: string; p: number; sig: string }>
   const Cat: {
     norm(s: string): string
     authorKey(i: Item): string
     addNew(s: Settings, items: Item[]): Settings | null
-    classify(s: Settings, items: Item[], cache?: Map<string, unknown>): Item[]
+    addWords(s: Settings): Settings | null
+    classify(s: Settings, items: Item[], cache?: Map<string, unknown>, learned?: Learned | null): Item[]
+    learn(s: Settings, items: Item[], cache: Map<string, unknown>): Generator<void, { predict(items: Item[]): Generator<void, Learned> } | null>
   }
   const Parse: { igDate(code: string): number; needsDetail(i: Item): boolean }
   const Import: { read(f: File): Promise<{ backup?: { settings: Settings; items: Item[]; scans?: Record<string, Scan> }; items: Item[] }> }

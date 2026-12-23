@@ -11,7 +11,7 @@ export type Item = {
   detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
-  cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer"; words?: string[]; maybe?: string | null
+  cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
 }
 export type Category = { id: string; name: string; keywords: string[]; first?: boolean }
 export type Settings = {
@@ -65,24 +65,63 @@ export function hay(i: Item) {
   if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
+/* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
+let learned: Learned | null = null, learnedKey = "", model: { predict(items: Item[]): Generator<void, Learned> } | null = null, modelKey = "", learning = false, more = false, before = -1
+const hash = (s: string) => { let h = 5381; for (let n = 0; n < s.length; n++) h = ((h << 5) + h + s.charCodeAt(n)) | 0; return h.toString(36) }
+async function pieces<T>(g: Generator<void, T>): Promise<T> {
+  for (;;) {
+    const end = performance.now() + 10
+    do { const r = g.next(); if (r.done) return r.value } while (performance.now() < end)
+    await new Promise(ok => setTimeout(ok))
+  }
+}
+export async function learn() {
+  if (learning) { more = true; return }
+  learning = true
+  try {
+    do {
+      more = false
+      const { items, settings } = state
+      const labels = hash("1" + JSON.stringify([settings.categories, settings.authorRules]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
+      const key = labels + hash(items.map(i => i.id + i.text.length).join())
+      if (!items.length || key === learnedKey) break
+      const cache = guesses
+      if (modelKey !== labels) { model = await pieces(Cat.learn(settings, items, cache)); modelKey = labels }
+      const result = model && (await pieces(model.predict(items)))
+      if (cache !== guesses) { modelKey = ""; more = true; continue } // bu sırada kategoriler değişti
+      learned = result; learnedKey = key
+      await DB.put("meta", "learned", { key, map: result })
+      reclassify()
+      if (before >= 0) {
+        const n = before - state.items.filter(i => !i.cat).length
+        before = -1
+        if (n > 0) toast(`Kategoriler iyileştirildi: ${num(n)} gönderi daha yerini buldu.`, { duration: 15000 })
+      }
+    } while (more)
+  } finally { learning = false }
+}
 const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
 
 export async function load() {
-  const [saved, all, keys, scans] = await Promise.all([DB.get("meta", "settings"), DB.all(), DB.keys("thumbs"), DB.scans()])
+  const [saved, old, all, keys, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), DB.all(), DB.keys("thumbs"), DB.scans()])
   let settings = defaults(saved)
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
-  const grown = all.length ? Cat.addNew(settings, items) : null
+  if (old?.map) { learned = old.map; learnedKey = old.key }
+  let grown = all.length ? Cat.addNew(settings, items) : null
+  const wider = all.length ? Cat.addWords(grown || settings) : null
+  if (wider) { before = Cat.classify(settings, items).filter(i => !i.cat).length; grown = wider }
   if (grown) { settings = grown; guesses = new Map(); await DB.put("meta", "settings", settings) }
-  set({ ready: true, settings, items: Cat.classify(settings, items, guesses), pics: new Set(keys), scans })
+  set({ ready: true, settings, items: Cat.classify(settings, items, guesses, learned), pics: new Set(keys), scans })
   if (state.atlas) locate()
+  learn()
 }
 export async function loadReading() {
   const [st = {}, all] = await Promise.all([DB.get("meta", "details"), DB.all()])
   const left = all.filter(Parse.needsDetail).length
   set({ reading: left ? { ...st, left } : null })
 }
-const reclassify = (items = state.items, settings = state.settings) => set({ items: Cat.classify(settings, items, guesses), settings })
+const reclassify = (items = state.items, settings = state.settings) => set({ items: Cat.classify(settings, items, guesses, learned), settings })
 export async function saveSettings(change: Partial<Settings>) {
   // Arka plan da (bulunan YouTube listeleri için) ayarlara yazabilir: en son hâlinin üstüne yazılır.
   const settings = defaults({ ...state.settings, ...(await DB.get("meta", "settings")), ...change })
@@ -288,6 +327,9 @@ export function whyText(i: Item) {
   if (i.why === "hesap") return "Bu hesabın gönderileri hep bu kategoriye gidiyor."
   if (i.why === "kelime") return `Neden burada? Yazısında ${w} geçiyor.`
   if (i.why === "benzer") return "Neden burada? Bu hesabın diğer gönderileri çoğunlukla burada."
+  if (i.why === "kanal") return `${i.authorName || i.author} bu konuda bilinen bir hesap.`
+  if (i.why === "ogrenme") return "Neden burada? Aynı kategorideki gönderilerine çok benziyor."
+  if (i.maybe && !w) return `Emin değilim. “${catName(i.maybe)}” gönderilerine benziyor.`
   if (i.maybe) return `Emin değilim. Yazısında ${w} geçiyor, “${catName(i.maybe)}” olabilir.`
   return "Yazısında hiçbir kategorinin kelimesi geçmiyor."
 }

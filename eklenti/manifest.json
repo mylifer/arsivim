@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Instagram, YouTube ve X'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
