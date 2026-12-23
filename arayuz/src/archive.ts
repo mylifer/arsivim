@@ -14,16 +14,18 @@ export type Item = {
 export type Category = { id: string; name: string; keywords: string[]; first?: boolean }
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
-  playlists: { id: string; name: string }[]; collections: { id: string; name: string }[]; added?: string[]
+  playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
 }
-export type Source = { key: string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string }
-export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean }
+export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
+export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
+/** Süren ya da sırada bekleyen tarama */
+export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
 export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" } | { kind: "cat" | "col"; id: string }
 export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review"
 
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>; live: Live[]
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string
   open: string | null; picked: Set<string>; panel: Panel
@@ -36,7 +38,7 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {},
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {}, live: [],
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null,
 }
@@ -76,7 +78,8 @@ export async function loadReading() {
 }
 const reclassify = (items = state.items, settings = state.settings) => set({ items: Cat.classify(settings, items, guesses), settings })
 export async function saveSettings(change: Partial<Settings>) {
-  const settings = { ...state.settings, ...change }
+  // Arka plan da (bulunan YouTube listeleri için) ayarlara yazabilir: en son hâlinin üstüne yazılır.
+  const settings = defaults({ ...state.settings, ...(await DB.get("meta", "settings")), ...change })
   if (change.categories) guesses = new Map()
   await DB.put("meta", "settings", settings)
   reclassify(state.items, settings)
@@ -252,6 +255,8 @@ export async function importFile(f: File) {
   }
   let added = 0
   for (let n = 0; n < r.items.length; n += 500) added += (await DB.upsert(r.items.slice(n, n + 500))).filter(x => x.isNew).length
+  const at = r.items[0].platform
+  await DB.put("meta", "scan:file-" + at, { last: Date.now(), found: r.items.length, added, reason: "end", fullDone: true, total: r.items.length })
   return `${f.name}: ${num(r.items.length)} gönderi bulundu, ${num(added)} tanesi yeni.`
 }
 export async function backup() {
@@ -273,14 +278,23 @@ async function refresh() {
 }
 let cost = 0
 const later = () => { timer ||= window.setTimeout(refresh, Math.max(2500, cost * 10)) }
+// Sıradaki sayfa değişince sonuçlar da hemen okunur; gönderilerin yeniden yüklenmesi beklenmez.
+const keysOf = (live: Live[]) => live.map(l => l.key).join()
+async function applyLive(live: Live[]) {
+  if (keysOf(live) === keysOf(state.live)) return set({ live })
+  const [scans, saved] = await Promise.all([DB.scans(), DB.get("meta", "settings")])
+  set({ live, scans, settings: { ...state.settings, playlists: saved?.playlists || state.settings.playlists } })
+}
+const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
 export const checkUpdate = async () => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion" }) })
 export function start() {
   browser.runtime.onMessage.addListener((m: any) => {
     if (m.type === "changed") later()
     if (m.type === "detail" && !document.hidden) later()
     if (m.type === "update") checkUpdate()
+    if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && dirty) refresh() })
+  document.addEventListener("visibilitychange", () => { if (document.hidden) return; askLive(); if (dirty) refresh() })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate() })
+  load().then(() => { loadReading(); checkUpdate(); askLive() })
 }

@@ -16,8 +16,10 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 
 1. Instagram, X ve YouTube'a Firefox'ta giriş yapmış ol.
 2. "Yenileri al"a bas, Instagram kullanıcı adını yaz.
-3. Bir satırda "Hepsini tara"ya bas. Açılan sekmeyi bitene kadar görünür tut.
-4. Sonraki seferlerde aynı satırdaki "Yenileri al" yeterli.
+3. "Hepsini al"a bas. Sayfalar tek sekmede sırayla taranır, bitene kadar o sekmeyi önde tut. İstersen tek bir satırı da alabilirsin.
+4. Aynı pencerede her sayfanın durumu yazar: Tamam, Yarım, Alınmadı, Taranıyor ya da Sırada.
+
+YouTube'da kaydettiğin videolar "Daha sonra izle"den ve oynatma listelerinden gelir. "Listelerimi bul" listelerini kendisi bulur ve sırayla alır. Başka kanalların listeleri yalnızca sen istersen alınır.
 
 İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar.
 

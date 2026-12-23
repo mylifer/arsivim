@@ -23,18 +23,63 @@ browser.browserAction.onClicked.addListener(openApp);
 
 const notify = () => browser.runtime.sendMessage({ type: "changed" }).catch(() => {});
 
-async function startScan(key, mode) {
-  const settings = (await DB.get("meta", "settings")) || {};
-  const src = allSources(settings).find(s => s.key === key);
-  if (!src) throw new Error("Bilinmeyen kaynak");
-  for (const [id, s] of scans) if (s.key === key) { scans.delete(id); browser.tabs.remove(id).catch(() => {}); }
+/* Taramalar tek sekmede sırayla yapılır: biri bitince aynı sekme sıradaki sayfaya geçer. */
+const settingsNow = async () => (await DB.get("meta", "settings")) || {};
+const running = () => [...scans.values()].filter(s => !s.finished || s.next.length);
+const live = () => running().flatMap(s => [
+  ...(s.finished ? [] : [{ key: s.key, state: s.state, until: s.until, found: s.finder ? s.lists.size : s.seen.size, added: s.added }]),
+  ...s.next.map(key => ({ key, state: "wait" })),
+]);
+const tellLive = () => browser.runtime.sendMessage({ type: "live", live: live() }).catch(() => {});
+
+let starting = Promise.resolve();
+const startScan = (keys, mode) => (starting = starting.catch(() => {}).then(() => start(keys, mode)));
+async function start(keys, mode) {
+  const busy = new Set(live().map(l => l.key));
+  // Süren bir tarama varsa yenileri onun sırasına girer.
+  const now = running()[0];
+  if (now) {
+    now.next.push(...keys.filter(k => !busy.has(k)));
+    if (mode) for (const k of keys) now.modes.set(k, mode);
+    await showScan();
+    return tellLive();
+  }
+  // İşi bitmiş tarama sekmeleri birikmesin. Kullanıcı o sekmede başka yere gittiyse dokunulmaz.
+  for (const [id, s] of scans) {
+    scans.delete(id);
+    const t = await browser.tabs.get(id).catch(() => null);
+    if (t?.url && new URL(t.url).origin === new URL(s.url).origin && new RegExp(s.path).test(new URL(t.url).pathname)) browser.tabs.remove(id).catch(() => {});
+  }
   // Önce boş sekme: tarama kaydı hazır olmadan sayfa yüklenip ilk veri kaçmasın.
   const tab = await browser.tabs.create({ url: "about:blank", active: true });
-  scans.set(tab.id, {
-    key, mode, platform: src.platform, list: src.list, playlist: src.playlist, path: src.path, url: src.url(settings),
-    start: Date.now(), idx: 0, seen: new Set(), added: 0, knownRun: 0, net: 0, ops: new Set(), limitedAt: 0, queue: Promise.resolve(),
+  await openNext(tab.id, keys, new Map(mode ? keys.map(k => [k, mode]) : []));
+}
+async function openNext(tabId, keys, modes) {
+  const settings = await settingsNow(), known = allSources(settings);
+  const [key, ...next] = keys.filter(k => known.some(s => s.key === k));
+  if (!key) { scans.delete(tabId); return tellLive(); }
+  const src = known.find(s => s.key === key), old = await DB.get("meta", "scan:" + key);
+  scans.set(tabId, {
+    key, next, modes, mode: modes.get(key) || (old?.fullDone ? "new" : "full"), state: "run", until: 0,
+    platform: src.platform, list: src.list, playlist: src.playlist, finder: src.finder, path: src.path, url: src.url(settings),
+    start: Date.now(), idx: 0, seen: new Set(), lists: new Map(), added: 0, knownRun: 0, net: 0, ops: new Set(), limitedAt: 0, queue: Promise.resolve(),
   });
-  await browser.tabs.update(tab.id, { url: scans.get(tab.id).url });
+  await browser.tabs.update(tabId, { url: scans.get(tabId).url });
+  tellLive();
+}
+async function showScan() {
+  const id = [...scans].find(([, s]) => running().includes(s))?.[0];
+  if (id === undefined) return;
+  const t = await browser.tabs.update(id, { active: true });
+  await browser.windows.update(t.windowId, { focused: true });
+}
+// Bulunan listeler ayarlara yazılır; başka kanallarınki yalnızca kullanıcı isterse taranır.
+async function saveLists(scan) {
+  const settings = await settingsNow(), old = settings.playlists || [];
+  const found = [...scan.lists.values()].map(l => ({ id: l.id, name: l.name || old.find(o => o.id === l.id)?.name || "Oynatma listesi", ...(l.by && { by: l.by }) }));
+  scan.added = found.filter(l => !old.some(o => o.id === l.id)).length;
+  await DB.put("meta", "settings", { ...settings, playlists: [...found, ...old.filter(o => !scan.lists.has(o.id))] });
+  scan.next.push(...found.filter(l => !l.by).map(l => "yt-pl-" + l.id).filter(k => !scan.next.includes(k)));
 }
 
 // Bulunanları sırayla kaydeder; sıra, sayfadaki sırayı korur.
@@ -61,7 +106,7 @@ function save(scan, items, fromNet) {
   scan.queue = job.catch(e => { scan.error = String(e.message || e); console.error(e); });
   return scan.queue;
 }
-const progress = s => ({ found: s.seen.size, added: s.added, knownRun: s.knownRun, limitedAt: s.limitedAt, error: s.error });
+const progress = s => ({ found: s.finder ? s.lists.size : s.seen.size, added: s.added, knownRun: s.knownRun, limitedAt: s.limitedAt, error: s.error });
 
 /* Instagram resim adresleri bir süre sonra geçersiz olur; küçük bir kopyası saklanır. */
 const thumbQueue = [];
@@ -155,18 +200,34 @@ browser.tabs.onRemoved.addListener(async id => {
   if (!s) return;
   scans.delete(id);
   if (!s.finished) await record(s, "stopped");
+  tellLive();
 });
 
 async function record(scan, reason) {
   await scan.queue;
-  const old = (await DB.get("meta", "scan:" + scan.key)) || {};
+  const old = await DB.get("meta", "scan:" + scan.key), found = scan.finder ? scan.lists.size : scan.seen.size;
+  if (scan.finder && found) await saveLists(scan);
   if (scan.platform === "instagram") readDetails();
-  await DB.put("meta", "scan:" + scan.key, {
-    last: Date.now(), found: scan.seen.size, added: scan.added, reason,
-    // Bir kez sona kadar gidildiyse sonraki taramalar yalnızca yenilere bakabilir.
-    fullDone: old.fullDone || (scan.mode === "full" && reason === "end" && scan.seen.size > 0),
-  });
+  // Hiçbir şey okunmadan kapatılan sekme, önceki taramanın kaydını silmesin.
+  if (found || !old || reason !== "stopped") {
+    const full = scan.mode === "full" && reason === "end" && found > 0;
+    await DB.put("meta", "scan:" + scan.key, {
+      last: Date.now(), found, added: scan.added, reason,
+      // Bir kez sona kadar gidildiyse sonraki taramalar yalnızca yenilere bakabilir.
+      fullDone: old?.fullDone || full, total: full ? found : (old?.total || 0) + (old?.total ? scan.added : 0),
+    });
+  }
   notify();
+}
+// Site kesti ise aynı sitenin kalan sayfaları da boşuna denenmez.
+async function advance(tabId, scan, reason) {
+  const known = allSources(await settingsNow());
+  if (reason === "stopped" || reason === "left") scan.next = [];
+  if (reason === "blocked") scan.next = scan.next.filter(k => known.find(s => s.key === k)?.platform !== scan.platform);
+  tellLive();
+  if (!scan.next.length) return "";
+  setTimeout(() => { if (scans.get(tabId) === scan && scan.next.length) openNext(tabId, scan.next, scan.modes); }, 3000);
+  return known.find(s => s.key === scan.next[0])?.label || "";
 }
 
 /* Instagram açıklamaları. Beğeniler sayfası yazı vermediği için her gönderinin herkese açık
@@ -257,7 +318,7 @@ readDetails();
 /* Yeni sürüm: süren taramayı kesmesin diye Firefox'un indirdiği güncelleme burada bekletilir.
    Arayüz kapalıysa hemen, açıksa düğmeye basınca, hiçbiri olmazsa Firefox yeniden açılınca geçilir. */
 let newVersion = "";
-const scanning = () => [...scans.values()].some(s => !s.finished);
+const scanning = () => running().length > 0;
 browser.runtime.onUpdateAvailable.addListener(d => {
   newVersion = d.version;
   if (!scanning() && !browser.extension.getViews({ type: "tab" }).length) return browser.runtime.reload();
@@ -277,7 +338,10 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
     return void browser.runtime.reload();
   }
   if (m.type === "details") { if ("paused" in m) await detailState({ paused: m.paused }); return void readDetails(); }
-  if (m.type === "start") return startScan(m.key, m.mode);
+  if (m.type === "start") return startScan(m.keys, m.mode);
+  if (m.type === "live") return live();
+  if (m.type === "showScan") return showScan();
+  if (m.type === "stopScan") return void browser.tabs.remove([...scans].filter(([, s]) => running().includes(s)).map(([id]) => id));
   if (m.type === "openApp") return void openApp();
   if (m.type === "ownWindow") {
     await DB.put("meta", "ownWindow", m.on);
@@ -289,14 +353,19 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   const scan = sender.tab && scans.get(sender.tab.id);
   if (m.type === "hello") {
     if (!scan || scan.finished) return null;
-    const { mode, platform, list, playlist, path } = scan;
-    return { mode, platform, list, playlist, path };
+    const { mode, platform, list, playlist, path, finder, next } = scan;
+    return { mode, platform, list, playlist, path, finder, more: next.length };
   }
   if (!scan) return null;
-  if (m.type === "items") { await save(scan, m.items, false); return progress(scan); }
+  if (m.type === "items") { await save(scan, m.items, false); tellLive(); return progress(scan); }
+  if (m.type === "lists") { for (const l of m.lists) scan.lists.set(l.id, l); tellLive(); return progress(scan); }
+  if (m.type === "state") { scan.state = m.state; scan.until = m.until; return tellLive(); }
+  if (m.type === "skip") return openNext(sender.tab.id, scan.next, scan.modes);
+  if (m.type === "cancel") { scan.next = []; return tellLive(); }
   if (m.type === "back") return void browser.tabs.update(sender.tab.id, { url: scan.url });
   if (m.type === "finish") { scan.finished = true; await record(scan, m.reason);
+    const next = await advance(sender.tab.id, scan, m.reason);
     const api = await browser.permissions.contains({ origins: ["https://api.x.com/*"] });
-    return { ...progress(scan), version: browser.runtime.getManifest().version, api: api ? "izin var" : "izin yok", ops: [...scan.ops].slice(0, 6).join(" ") };
+    return { ...progress(scan), next, version: browser.runtime.getManifest().version, api: api ? "izin var" : "izin yok", ops: [...scan.ops].slice(0, 6).join(" ") };
   }
 });

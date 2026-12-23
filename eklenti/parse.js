@@ -96,6 +96,36 @@ const Parse = (() => {
     thumb: `https://i.ytimg.com/vi/${v}/mqdefault.jpg`, kind: "video", ...e,
   });
 
+  // YouTube'un "Oynatma listeleri" sayfası: hem sayfaya gömülü veriden hem görünen kutulardan okunur ki biri değişirse öteki kalsın.
+  function ytLists(doc) {
+    const out = new Map();
+    const put = (id, name, by) => {
+      if (!/^(PL|FL|OLAK5uy_)[\w-]+$/.test(id || "")) return; // beğenilenler, daha sonra izle ve karışımlar değil
+      const o = out.get(id) || { id, name: "", by: "" };
+      o.name ||= (name || "").trim(); o.by ||= (by || "").trim();
+      out.set(id, o);
+    };
+    const channel = o => { let by = ""; walk(o, t => { if (!by && t.text?.content && /"browseId":"UC/.test(JSON.stringify(t.text.commandRuns || ""))) by = t.text.content; return !!by; }); return by; };
+    for (const s of doc.scripts) {
+      const t = s.textContent;
+      if (!/^\s*(var |window\[")ytInitialData/.test(t)) continue;
+      let data; try { data = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch { continue; }
+      walk(data, o => {
+        const v = o.lockupViewModel, g = o.gridPlaylistRenderer || o.playlistRenderer;
+        if (v) put(v.contentId, v.metadata?.lockupMetadataViewModel?.title?.content, channel(v.metadata));
+        if (g) put(g.playlistId, g.title?.simpleText || g.title?.runs?.[0]?.text, (g.shortBylineText?.runs || []).find(x => /^UC/.test(x.navigationEndpoint?.browseEndpoint?.browseId || ""))?.text);
+        return !!(v || g);
+      });
+    }
+    const id = a => { try { return new URL(a.getAttribute("href"), "https://www.youtube.com").searchParams.get("list"); } catch { return ""; } };
+    for (const row of doc.querySelectorAll("yt-lockup-view-model, ytd-grid-playlist-renderer, ytd-playlist-renderer")) {
+      const a = row.querySelector('a[href*="list="]'), h = row.querySelector("h3, #video-title");
+      if (a) put(id(a), h?.getAttribute("title") || h?.textContent, row.querySelector('a[href^="/@"], a[href^="/channel/"]')?.textContent);
+    }
+    if (!out.size) for (const a of doc.querySelectorAll('ytd-guide-entry-renderer a[href*="list="]')) put(id(a), a.getAttribute("title") || a.textContent, "");
+    return [...out.values()];
+  }
+
   // Instagram'ın başka sitelere gömülen gönderi sayfası: herkese açıktır, giriş gerektirmez.
   function igEmbed(html) {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -117,5 +147,5 @@ const Parse = (() => {
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, walk };
+  return { igEmbed, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
 })();

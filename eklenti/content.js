@@ -16,13 +16,22 @@
   const btn = el("button", "all:unset;box-sizing:border-box;width:100%;text-align:center;padding:10px;border-radius:9px;background:#fff;color:#10182c;font-weight:600;cursor:pointer");
   title.setAttribute("role", "status");
   box.append(title, info, btn);
+  const skip = el("button", "all:unset;box-sizing:border-box;width:100%;text-align:center;padding:10px 10px 0;color:#c3cbdf;font-weight:600;cursor:pointer;display:none", "Bunu atla");
+  skip.onclick = () => browser.runtime.sendMessage({ type: "skip" });
+  box.append(skip);
   root.append(box);
   document.documentElement.append(host);
   const show = (t, i, b, fn) => { title.textContent = t; info.textContent = i; btn.textContent = b; btn.onclick = fn; };
 
+  // Arşivim penceresi taramanın ne durumda olduğunu buradan öğrenir.
+  let told = "";
+  const tell = (state, until = 0) => { if (told !== state + until) { told = state + until; browser.runtime.sendMessage({ type: "state", state, until }).catch(() => {}); } };
+
   const onPage = () => new RegExp(scan.path).test(location.pathname);
   await sleep(1500);
   if (!onPage()) {
+    tell("login");
+    if (scan.more) skip.style.display = "block";
     show("Doğru sayfa açılmadı", "Bu sitede giriş yapman gerekiyor olabilir. Giriş yaptıktan sonra aşağıdaki düğmeye bas.",
       "Taramaya devam et", () => browser.runtime.sendMessage({ type: "back" }));
     return;
@@ -83,6 +92,7 @@
 
   const sent = new Map();
   async function collect() {
+    if (scan.finder) return browser.runtime.sendMessage({ type: "lists", lists: Parse.ytLists(document) });
     const items = collectors[scan.platform]().filter(i => {
       const sig = (i.text || "").length + "|" + (i.thumb ? 1 : 0);
       if (sent.get(i.id) === sig) return false;
@@ -110,9 +120,10 @@
 
   let stop = false, p = null, lastChange = Date.now(), lastSize = 0, lastFound = 0, handledLimit = 0, retries = 0, nudge = 0;
   const onStop = () => { stop = true; };
-  const count = () => `${(p?.found || 0).toLocaleString("tr")} gönderi görüldü, ${(p?.added || 0).toLocaleString("tr")} tanesi yeni.`;
+  const count = () => scan.finder ? `${p?.found || 0} oynatma listesi bulundu.` : `${(p?.found || 0).toLocaleString("tr")} gönderi görüldü, ${(p?.added || 0).toLocaleString("tr")} tanesi yeni.`;
 
   async function pause(seconds) {
+    tell("limited", Date.now() + seconds * 1000);
     for (let s = seconds; s > 0 && !stop; s--) {
       show("Site kısa bir ara istedi", `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} sonra kendiliğinden devam edecek. ${count()}`, "Durdur", onStop);
       await sleep(1000);
@@ -123,12 +134,13 @@
   let reason = "stopped";
   try {
     while (!stop) {
-      if (document.hidden) { await sleep(1000); lastChange = Date.now(); continue; }
+      if (document.hidden) { tell("hidden"); await sleep(1000); lastChange = Date.now(); continue; }
       if (!onPage()) { reason = "left"; break; }
       p = await collect();
       if (!p) return;
       if (p.error) { reason = "error"; break; }
-      show("Taranıyor, bu sekmeyi açık tut", count(), "Durdur", onStop);
+      tell("run");
+      show("Taranıyor, bu sekmeyi açık tut", count() + (scan.more ? ` Sırada ${scan.more} sayfa daha var.` : ""), "Durdur", onStop);
 
       const retry = retryButton();
       if (p.limitedAt > handledLimit || retry) {
@@ -149,7 +161,7 @@
         lastSize = s.scrollHeight; lastFound = p.found; lastChange = Date.now();
       }
       const idle = Date.now() - lastChange;
-      if (idle > (busy() ? 75000 : scan.platform === "x" ? 40000 : 20000)) { reason = busy() ? "stuck" : "end"; break; }
+      if (idle > (busy() ? 75000 : scan.platform === "x" ? 40000 : scan.finder ? 8000 : 20000)) { reason = busy() ? "stuck" : "end"; break; }
       if (bottom) {
         // Bazı sayfalar yeni içeriği ancak biraz yukarı çıkıp inince yükler.
         if (idle > 5000 && nudge++ % 4 === 0) { s.scrollTop -= 500; await sleep(400); }
@@ -169,10 +181,14 @@
     end: ["Sayfanın sonuna gelindi", ""], caughtup: ["Yeni gönderiler alındı", ""], stopped: ["Tarama durduruldu", ""],
     left: ["Sayfadan ayrıldın", "Tarama burada kaldı. "], stuck: ["Sayfa yüklenmeyi bıraktı", "Daha eski gönderiler kalmış olabilir, sonra yeniden dene. "],
     blocked: ["Site daha fazlasını göstermedi", "Birkaç saat sonra yeniden dene. "], error: ["Bir sorun çıktı", "Buraya kadar bulunanlar kaydedildi. " + (p?.error || "") + " "],
-    empty: ["Hiç gönderi bulunamadı", "Giriş yaptığından ve bu sayfada gönderi göründüğünden emin ol. "],
+    empty: scan.finder ? ["Oynatma listesi bulunamadı", "YouTube'a giriş yaptığından emin ol. "] : ["Hiç gönderi bulunamadı", "Giriş yaptığından ve bu sayfada gönderi göründüğünden emin ol. "],
   }[reason];
   // Site yapısını değiştirdiğinde nedeni ekran görüntüsünden anlaşılsın; kişisel bilgi içermez.
   const n = sel => document.querySelectorAll(sel).length;
-  const clue = reason !== "empty" ? "" : `Tanı: ${[scan.platform + " " + scan.list, p?.version, n("article"), n("[data-href]"), n('a[href*="/status/"]'), n('[data-testid="tweet"]'), p?.api, p?.ops || "istek yok"].join(" / ")}`;
+  const clue = reason !== "empty" ? "" : `Tanı: ${[scan.platform + " " + scan.list, p?.version, n("article"), n("[data-href]"), n('a[href*="/status/"]'), n('[data-testid="tweet"]'), n("yt-lockup-view-model"), n('a[href*="list="]'), p?.api, p?.ops || "istek yok"].join(" / ")}`;
+  if (p?.next) return show(messages[0], `${count()} Birazdan sıradaki sayfaya geçilecek: ${p.next}`, "Burada bırak", () => {
+    browser.runtime.sendMessage({ type: "cancel" });
+    show("Tarama bitti", "Kalan sayfaları sonra Arşivim'den alabilirsin.", "Arşivime dön", () => browser.runtime.sendMessage({ type: "openApp" }));
+  });
   show(messages[0], messages[1] + (clue || count()), "Arşivime dön", () => browser.runtime.sendMessage({ type: "openApp" }));
 })();

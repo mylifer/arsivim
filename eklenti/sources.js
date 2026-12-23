@@ -13,12 +13,15 @@ const SOURCES = [
     url: () => "https://www.youtube.com/playlist?list=LL", path: "^/playlist" },
   { key: "yt-saved", platform: "youtube", list: "saved", label: "Daha sonra izle", playlist: "WL",
     url: () => "https://www.youtube.com/playlist?list=WL", path: "^/playlist" },
+  // Kullanıcının kendi oynatma listelerini bulur; bulunan her liste ayrı bir kaynak olur.
+  { key: "yt-lists", platform: "youtube", list: "saved", label: "Oynatma listelerini bul", finder: true,
+    url: () => "https://www.youtube.com/feed/playlists", path: "^/feed/" },
 ];
 
-// Kullanıcının eklediği YouTube oynatma listeleri de birer kaynaktır.
+// Bulunan ya da elle eklenen YouTube oynatma listeleri de birer kaynaktır. "by": başka kanalın listesi.
 function allSources(settings) {
   return SOURCES.concat((settings.playlists || []).map(p => ({
-    key: "yt-pl-" + p.id, platform: "youtube", list: "saved", label: p.name, playlist: p.id, custom: true,
+    key: "yt-pl-" + p.id, platform: "youtube", list: "saved", label: p.name, playlist: p.id, by: p.by || "",
     url: () => "https://www.youtube.com/playlist?list=" + encodeURIComponent(p.id), path: "^/playlist",
   })));
 }
