@@ -8,6 +8,10 @@ const count = <K,>(items: Item[], key: (i: Item) => K | "" | null | undefined | 
   for (const i of items) { const k = key(i); if (k) m.set(k as K, (m.get(k as K) || 0) + 1) }
   return m
 }
+const Tile = ({ n, label, onClick }: { n: number; label: string; onClick?: () => void }) => {
+  const inner = <><span className="block text-[28px] leading-tight font-semibold tracking-[-.02em]">{num(n)}</span><span className="text-sm text-muted-foreground">{label}</span></>
+  return onClick && n ? <button type="button" onClick={onClick} className="rounded-xl bg-secondary px-4 py-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60">{inner}</button> : <div className="rounded-xl bg-secondary px-4 py-3">{inner}</div>
+}
 /** Seçili süzgeçlere uyan gönderilerin dökümü. Her çubuğa basınca o gönderiler açılır. */
 export function Stats({ items }: { items: Item[] }) {
   const s = useArchive()
@@ -27,10 +31,6 @@ export function Stats({ items }: { items: Item[] }) {
     }
   }, [items, s.items])
   const one = new Map(items.map(i => [`${i.platform}|${i.author}`, i]))
-  const Tile = ({ n, label, onClick }: { n: number; label: string; onClick?: () => void }) => {
-    const inner = <><span className="block text-[28px] leading-tight font-semibold tracking-[-.02em]">{num(n)}</span><span className="text-sm text-muted-foreground">{label}</span></>
-    return onClick && n ? <button type="button" onClick={onClick} className="rounded-xl bg-secondary px-4 py-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60">{inner}</button> : <div className="rounded-xl bg-secondary px-4 py-3">{inner}</div>
-  }
   return (
     <div id="stats" className="grid max-w-6xl gap-x-12 gap-y-10 pt-3 lg:grid-cols-2">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-2 lg:grid-cols-5">

@@ -9,7 +9,7 @@ export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
-  desc?: string; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
+  desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
@@ -18,7 +18,7 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean
 }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
@@ -61,9 +61,9 @@ export const useArchive = () => useSyncExternalStore(subscribe, now)
 let guesses = new Map<string, unknown>()
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
-  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
   let h = hays.get(i.id)
-  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.picText || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
-import { body, hasPic, memories, now, navName, num, PLATFORMS, sameNav, set, sorted, surprise, title, who, type Item, type Memory, type Nav } from "./archive"
+import { body, hasPic, memories, now, navName, num, PLATFORMS, sameNav, set, sorted, surprise, title, who, useArchive, type Item, type Memory, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Grid } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
@@ -14,6 +14,12 @@ import { Stats } from "./Stats"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
 const PAD = "px-5 sm:px-10"
+function Link({ to, children }: { to: Nav; children: React.ReactNode }) {
+  const { nav } = useArchive()
+  return (
+  <button type="button" aria-current={sameNav(nav, to) ? "page" : undefined} onClick={() => go(to)} className={cn("min-h-10 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", sameNav(nav, to) ? "text-foreground" : "text-[#d2cecb]")}>{children}</button>
+)
+}
 export function Sinema() {
   const { s, base, shown, counts } = useLists()
   const scroller = useRef<HTMLDivElement>(null)
@@ -37,9 +43,6 @@ export function Sinema() {
     return out
   }, [home, base, s.sort, s.settings, counts])
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
-  const Link = ({ to, children }: { to: Nav; children: React.ReactNode }) => (
-    <button type="button" aria-current={sameNav(nav, to) ? "page" : undefined} onClick={() => go(to)} className={cn("min-h-10 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", sameNav(nav, to) ? "text-foreground" : "text-[#d2cecb]")}>{children}</button>
-  )
   return (
     <div id="scroll" ref={scroller} className="relative h-full overflow-y-auto">
       <header className={cn("z-30 flex flex-wrap items-center gap-x-5 gap-y-2 py-4", PAD, home && s.items.length ? "absolute inset-x-0 top-0" : "sticky top-0 bg-background/95 backdrop-blur")}>

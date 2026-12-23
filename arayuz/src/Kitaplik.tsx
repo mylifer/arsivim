@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Cloc
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { hasPic, navName, newCollection, num, sameNav, set, type Item, type Nav } from "./archive"
+import { hasPic, navName, newCollection, num, sameNav, set, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Grid, nav as walk } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch, NameDialog } from "./menus"
@@ -13,6 +13,17 @@ import { Stats } from "./Stats"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
 const icon = "size-4.5 shrink-0"
+// Bileşenin dışında durur ki her yenilenmede düğmeler baştan kurulmasın.
+function Row({ to, n, children }: { to: Nav; n?: number; children: React.ReactNode }) {
+  const { nav } = useArchive(), on = sameNav(nav.kind === "home" ? { kind: "all" } : nav, to)
+  return (
+    <li><button type="button" aria-current={on ? "page" : undefined} onClick={() => go(to)} className={cn("flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60", on ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+      {children}<span className="min-w-0 flex-1 truncate">{navName(to)}</span>
+      <span className={cn("text-[13px] font-normal tabular-nums", on ? "text-primary-foreground" : "text-muted-foreground")}>{n ? num(n) : ""}</span>
+    </button></li>
+  )
+}
+const Group = ({ children }: { children: React.ReactNode }) => <h2 className="px-2.5 pt-5 pb-1.5 text-[13px] font-semibold text-muted-foreground">{children}</h2>
 export function Kitaplik() {
   const { s, shown, counts } = useLists()
   const scroller = useRef<HTMLDivElement>(null)
@@ -24,16 +35,6 @@ export function Kitaplik() {
     return m
   }, [s.items, s.pics])
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
-  const Row = ({ to, n, children }: { to: Nav; n?: number; children: React.ReactNode }) => {
-    const on = sameNav(nav, to)
-    return (
-      <li><button type="button" aria-current={on ? "page" : undefined} onClick={() => go(to)} className={cn("flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60", on ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
-        {children}<span className="min-w-0 flex-1 truncate">{navName(to)}</span>
-        <span className={cn("text-[13px] font-normal tabular-nums", on ? "text-primary-foreground" : "text-muted-foreground")}>{n ? num(n) : ""}</span>
-      </button></li>
-    )
-  }
-  const Group = ({ children }: { children: React.ReactNode }) => <h2 className="px-2.5 pt-5 pb-1.5 text-[13px] font-semibold text-muted-foreground">{children}</h2>
   return (
     <div className="flex h-full">
       <aside className="hidden w-[250px] shrink-0 flex-col border-r bg-sidebar md:flex">

@@ -50,6 +50,13 @@ function Body() {
     await saveSettings({ favVideo: on })
     if (on) browser.runtime.sendMessage({ type: "keepMedia" })
   }
+  const seen = items.filter(i => i.picRead).length, found = items.filter(i => i.picText).length
+  async function turnRead(on: boolean) {
+    // X resimleri siteden okunur; izin verilmezse yalnızca arşivde saklananlar okunur.
+    if (on) await browser.permissions.request({ origins: ["https://pbs.twimg.com/*"] }).catch(() => {})
+    await saveSettings({ readPics: on })
+    if (on) browser.runtime.sendMessage({ type: "readPics" })
+  }
   async function dropBig() {
     if (!confirm(`Saklanan büyük resimler silinsin mi? Gönderilerin ve küçük resimleri kalır.`)) return
     await saveSettings({ bigPics: "off" })
@@ -95,6 +102,10 @@ function Body() {
         <Line id="favVideo" title="Favori videoları sakla" text="Favorilerine eklediğin X ve Instagram videolarını kendiliğinden saklar. Ötekileri gönderinin içindeki “Videoyu sakla” ile tek tek saklayabilirsin. YouTube kuralları izin vermediği için YouTube videoları saklanmaz."
           control={<Switch id="favVideo" checked={!!s.favVideo} onCheckedChange={turnVideo} />}>
           {videos.size > 0 && <p className="mt-2 text-sm font-medium">{num(videos.size)} video saklanıyor.</p>}
+        </Line>
+        <Line id="readPics" title="Resimlerdeki yazıları oku" text="Afişlerin, tariflerin, ekran görüntülerinin içinde yazanları da aramada bulursun. Bilgisayarında okunur, hiçbir yere gönderilmez. Süslü ya da çok küçük yazıları kaçırabilir."
+          control={<Switch id="readPics" checked={!!s.readPics} onCheckedChange={turnRead} />}>
+          {s.readPics && <p id="readState" className="mt-2 text-sm font-medium">{num(seen)} gönderinin resmine bakıldı, {num(found)} tanesinde yazı bulundu.</p>}
         </Line>
         <p className="text-sm text-muted-foreground">Büyük resimler ve videolar bu Firefox’ta durur, yedek dosyasına girmez. Çok önemli bir videoyu “Videoyu bilgisayara indir” ile ayrıca dosya olarak da alabilirsin.</p>
       </div>
