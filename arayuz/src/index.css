@@ -22,6 +22,7 @@
   --destructive: #b3261e; --ok: #1f6b4f; --warn: #8a5300;
   --border: #dcdfdb; --input: #d3d7d2; --ring: #1f6b4f;
   --sidebar: #eff1ee; --bar: #2e8a67;
+  --sea: #dfe9ec; --land: #fbfbf8; --edge: #c3cbc5; --edge-soft: #dfe3dd;
   --tile-l: 0.925; --tile-c: 0.045;
 }
 .dark {
@@ -37,6 +38,7 @@
   --destructive: #ff8a7d; --ok: #7fd6a8; --warn: #f2b867;
   --border: #37312f; --input: #48413e; --ring: #f0c8b8;
   --sidebar: #1b1716; --bar: #d9795a;
+  --sea: #0c1113; --land: #2a2422; --edge: #5b504c; --edge-soft: #40383500;
   --tile-l: 0.33; --tile-c: 0.055;
 }
 @theme inline {
@@ -51,7 +53,7 @@
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive); --color-ok: var(--ok); --color-warn: var(--warn);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar); --color-bar: var(--bar);
+  --color-sidebar: var(--sidebar); --color-bar: var(--bar); --color-sea: var(--sea);
 }
 @layer base {
   * { @apply border-border outline-ring/50; }

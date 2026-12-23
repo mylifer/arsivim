@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { AT, body, colName, day, hasPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
 import { CollectionMenu } from "./menus"
+import { PlaceRow } from "./PlaceRow"
 import { Pic, VideoMark } from "./Pic"
 import { recipeOf } from "./recipe"
 import { RecipeDialog } from "./RecipeDialog"
@@ -74,6 +75,7 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
         <CatSelect item={i} />
         <p className="mt-1.5 text-[13px] text-muted-foreground">{whyText(i)}</p>
       </div>
+      <PlaceRow item={i} />
       <div>
         <Label>Koleksiyonlar</Label>
         <div className="flex flex-wrap gap-1.5">

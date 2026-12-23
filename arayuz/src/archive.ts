@@ -2,12 +2,13 @@
 import { useSyncExternalStore } from "react"
 import { toast } from "sonner"
 import { recipeOf } from "./recipe"
+import { findPlace, label, loadAtlas, path, type Atlas, type Place } from "./places"
 
 export type Platform = "instagram" | "youtube" | "x"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; gone?: number; checked?: number; manualCat?: string
+  detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer"; words?: string[]; maybe?: string | null
@@ -23,7 +24,7 @@ export type Source = { key: string; url(s: Settings): string; platform: Platform
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
-export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" } | { kind: "cat" | "col"; id: string }
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" } | { kind: "cat" | "col" | "place"; id: string }
 export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings"
 
@@ -31,6 +32,7 @@ export type State = {
   ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>; live: Live[]
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
+  atlas: Atlas | null; where: Map<string, Place>
   open: string | null; picked: Set<string>; panel: Panel
 }
 
@@ -43,7 +45,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {}, live: [],
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
-  sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null,
+  sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
 const subs = new Set<() => void>()
 export const now = () => state
@@ -73,6 +75,7 @@ export async function load() {
   const grown = all.length ? Cat.addNew(settings, items) : null
   if (grown) { settings = grown; guesses = new Map(); await DB.put("meta", "settings", settings) }
   set({ ready: true, settings, items: Cat.classify(settings, items, guesses), pics: new Set(keys), scans })
+  if (state.atlas) locate()
 }
 export async function loadReading() {
   const [st = {}, all] = await Promise.all([DB.get("meta", "details"), DB.all()])
@@ -145,6 +148,7 @@ export function inNav(i: Item, n: Nav) {
     case "gone": return !!i.gone
     case "twice": return twins(state.items).has(i.id)
     case "cat": return i.cat === n.id
+    case "place": return path(state.where.get(i.id)).some(p => p.id === n.id)
     case "col": return !!i.cols?.includes(n.id)
     default: return true
   }
@@ -173,6 +177,8 @@ export function navName(n: Nav) {
     case "gone": return "Silinen ya da gizlenen"
     case "twice": return "Tekrarlar"
     case "stats": return "İstatistikler"
+    case "map": return "Harita"
+    case "place": return state.atlas?.places.has(n.id) ? label(state.atlas.places.get(n.id)!) : "Harita"
     case "cat": return catName(n.id)
     case "col": return colName(n.id)
     default: return "Tüm gönderiler"
@@ -237,6 +243,32 @@ export function sorted(list: Item[], sort: string) {
   }
   return [...list].sort(by[sort] || by.dateNew)
 }
+
+/* ---------- Yerler ---------- */
+const spots = new Map<string, { sig: string; p: Place | null }>()
+let locating: Promise<void> | null = null, again = false
+/** Haritayı yükler ve her gönderinin yerini bulur. İlk harita ya da gönderi açılışında, parça parça çalışır. */
+export function locate() {
+  if (locating) { again = true; return locating }
+  const run = (async () => {
+    const atlas = state.atlas || (await loadAtlas())
+    do {
+      again = false
+      const items = state.items, where = new Map<string, Place>()
+      for (let n = 0, t = performance.now(); n < items.length; n++) {
+        const i = items[n], sig = `${i.text.length}|${i.place || ""}`
+        let k = spots.get(i.id)
+        if (k?.sig !== sig) spots.set(i.id, (k = { sig, p: i.place ? atlas.places.get(i.place) || null : findPlace(i.text, atlas) }))
+        if (k.p) where.set(i.id, k.p)
+        if (performance.now() - t > 24) { await new Promise(ok => setTimeout(ok)); t = performance.now() }
+      }
+      set({ atlas, where })
+    } while (again)
+  })()
+  locating = run.finally(() => { locating = null })
+  return locating
+}
+export async function setPlace(i: Item, id: string) { await patch([i.id], { place: id }); await locate() }
 
 /* ---------- Gönderi bilgileri ---------- */
 export const hasPic = (i: Item, pics: Set<string>) => !!i.thumb && (i.platform !== "instagram" || pics.has(i.id))

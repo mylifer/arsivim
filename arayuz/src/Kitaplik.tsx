@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, Images, NotebookPen, Plus, Shapes } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, Images, Map, NotebookPen, Plus, Shapes } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
@@ -8,6 +8,7 @@ import { Detail } from "./Detail"
 import { Grid, nav as walk } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch, NameDialog } from "./menus"
 import { Pic } from "./Pic"
+import { MapView } from "./MapView"
 import { Stats } from "./Stats"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
@@ -18,7 +19,7 @@ export function Kitaplik() {
   const [naming, setNaming] = useState(false)
   const nav: Nav = s.nav.kind === "home" ? { kind: "all" } : s.nav
   const covers = useMemo(() => {
-    const m = new Map<string, Item>()
+    const m = new globalThis.Map<string, Item>()
     for (const i of s.items) if (i.cat && hasPic(i, s.pics) && !(m.get(i.cat)?.order! > i.order)) m.set(i.cat, i)
     return m
   }, [s.items, s.pics])
@@ -46,6 +47,7 @@ export function Kitaplik() {
             <Row to={{ kind: "unsure" }} n={counts.unsure}><CircleHelp className={icon} /></Row>
             {counts.recipes > 0 && <Row to={{ kind: "recipes" }} n={counts.recipes}><ChefHat className={icon} /></Row>}
             {counts.gone > 0 && <Row to={{ kind: "gone" }} n={counts.gone}><CloudOff className={icon} /></Row>}
+            <Row to={{ kind: "map" }}><Map className={icon} /></Row>
             <Row to={{ kind: "stats" }}><ChartNoAxesColumn className={icon} /></Row>
           </ul>
           <Group>Kategoriler</Group>
@@ -68,16 +70,16 @@ export function Kitaplik() {
       <main id="scroll" ref={scroller} className="min-w-0 flex-1 overflow-y-auto px-5.5 pb-24">
         <div className="sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 bg-background/95 px-5.5 py-4 backdrop-blur">
           <select aria-label="Bölüm" className="h-10 w-full rounded-md border bg-background px-3 font-medium md:hidden" value={JSON.stringify(nav)} onChange={e => go(JSON.parse(e.target.value))}>
-            {[...(["all", "fav", "later", "notes", "unsure", "recipes", "gone", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id }))].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
+            {[...(["all", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
           </select>
-          <SearchBox className="min-w-40 flex-1" placeholder={nav.kind === "all" || nav.kind === "stats" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
+          <SearchBox className="min-w-40 flex-1" placeholder={nav.kind === "all" || nav.kind === "stats" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
           <Filters />
           <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
           <span className="flex gap-2 md:hidden"><LookSwitch /><AppMenu /></span>
         </div>
         <Notices className="mb-4" />
         {s.items.length > 0 && <Heading shown={shown} className="mb-1" />}
-        {nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
+        {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
       </main>
       <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>
         {open && (

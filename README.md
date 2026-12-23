@@ -51,10 +51,16 @@ Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. "…" 
 - **Yeni beğeniler:** Arşivim'i açtığında son bakışın üstünden 3 gün geçtiyse yenileri kendisi alır. Önce haber verir, "Şimdi değil" diyebilirsin.
 - **Silinen gönderiler:** Gönderilerin hâlâ yerinde olup olmadığına platformun kendisinden, giriş bilgilerin gönderilmeden bakılır. Yazıları ve küçük resimleri arşivinde kalır, videolar saklanmaz.
 
+## Harita
+
+Yazısında bir yer geçen gönderiler "Harita"da durur. Bir semte basınca oradaki gönderiler açılır, arama ve süzgeçler haritada da çalışır. Yer yazıdan bilgisayarında bulunur, hiçbir siteye sorulmaz; harita da eklentinin içindedir. Yanlış yeri gönderinin içindeki kalemle düzeltebilirsin. "Google Haritalar'da ara" yalnızca sen basınca açılır.
+
+Harita verisi: © OpenStreetMap katkıcıları (ODbL), Natural Earth, GeoNames (CC BY 4.0).
+
 ## Tarifler ve istatistikler
 
 Yazısında malzeme listesi olan gönderiler "Tarifler" bölümünde toplanır, "Tarif olarak aç" mutfakta okunacak sade sayfayı açar. "İstatistikler"de her çubuğa basınca o gönderiler açılır. Arama, yanlış yazılan kelimenin arşivdeki en yakınını da bulur.
 
 ## Geliştirme
 
-Arayüzün kaynağı `arayuz/` klasöründe (React, Tailwind CSS, shadcn/ui). `cd arayuz && npm ci && npm run build` çıktıyı `eklenti/ui/` klasörüne yazar. `eklenti/manifest.json` içindeki sürüm artırılıp `main` dalına gönderilince GitHub derler, Mozilla'ya imzalatır ve yayınlar.
+Arayüzün kaynağı `arayuz/` klasöründe (React, Tailwind CSS, shadcn/ui). `cd arayuz && npm ci && npm run build` çıktıyı `eklenti/ui/` klasörüne yazar. Harita verisini `arayuz/harita/veri.mjs` üretir. `eklenti/manifest.json` içindeki sürüm artırılıp `main` dalına gönderilince GitHub derler, Mozilla'ya imzalatır ve yayınlar.

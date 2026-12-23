@@ -1,0 +1,117 @@
+Karaköy|28.9775|41.0228|Beyoğlu
+Taksim|28.9850|41.0369|Beyoğlu
+Galata|28.9742|41.0256|Beyoğlu
+Galataport|28.9830|41.0262|Beyoğlu
+Tophane|28.9810|41.0275|Beyoğlu
+İstiklal Caddesi|28.9780|41.0335|Beyoğlu
+Çukurcuma|28.9800|41.0322|Beyoğlu
+Tarlabaşı|28.9790|41.0385|Beyoğlu
+Kabataş|28.9910|41.0345|Beyoğlu
+Dolapdere|28.9790|41.0420|Beyoğlu
+Kasımpaşa|28.9665|41.0320|Beyoğlu
+Okmeydanı|28.9640|41.0555|Beyoğlu
+Eminönü|28.9730|41.0165|Fatih
+Sirkeci|28.9770|41.0135|Fatih
+Sultanahmet|28.9768|41.0054|Fatih
+Ayasofya|28.9800|41.0086|Fatih
+Topkapı Sarayı|28.9834|41.0115|Fatih
+Yerebatan Sarnıcı|28.9779|41.0084|Fatih
+Kapalıçarşı|28.9680|41.0107|Fatih
+Mısır Çarşısı|28.9706|41.0165|Fatih
+Laleli|28.9560|41.0100|Fatih
+Vefa|28.9600|41.0160|Fatih
+Unkapanı|28.9620|41.0200|Fatih
+Fener|28.9510|41.0290|Fatih
+Kumkapı|28.9610|41.0045|Fatih
+Samatya|28.9330|41.0000|Fatih
+Gülhane|28.9810|41.0130|Fatih
+Moda|29.0260|40.9810|Kadıköy
+Yeldeğirmeni|29.0280|40.9945|Kadıköy
+Bahariye|29.0290|40.9860|Kadıköy
+Haydarpaşa|29.0190|40.9970|Kadıköy
+Kalamış|29.0390|40.9770|Kadıköy
+Bağdat Caddesi|29.0650|40.9640|Kadıköy
+Kurtuluş|28.9800|41.0490|Şişli
+Pangaltı|28.9855|41.0500|Şişli
+Osmanbey|28.9873|41.0525|Şişli
+Nişantaşı|28.9930|41.0510|Şişli
+Bomonti|28.9790|41.0590|Şişli
+Harbiye|28.9880|41.0460|Şişli
+Maçka|28.9950|41.0450|Şişli
+Çağlayan|28.9800|41.0670|Kâğıthane
+Vadistanbul|28.9880|41.1070|Sarıyer
+Belgrad Ormanı|28.9700|41.1850|Sarıyer
+Kilyos|29.0270|41.2480|Sarıyer
+Akaretler|29.0010|41.0425|Beşiktaş
+Dolmabahçe|29.0000|41.0392|Beşiktaş
+Yıldız Parkı|29.0150|41.0490|Beşiktaş
+Zorlu|29.0165|41.0670|Beşiktaş
+Kız Kulesi|29.0085|41.0221|Üsküdar
+Çamlıca|29.0690|41.0275|Üsküdar
+Polonezköy|29.2120|41.1160|Beykoz
+Ağva|29.8560|41.1370|Şile
+Ataköy|28.8560|40.9790|Bakırköy
+Yeşilköy|28.8260|40.9620|Bakırköy
+Cevizlibağ|28.9130|41.0160|Zeytinburnu
+Merter|28.8900|41.0080|Güngören
+Büyükada|29.1240|40.8600|Adalar
+Heybeliada|29.0900|40.8760|Adalar
+Burgazada|29.0640|40.8810|Adalar
+Kınalıada|29.0500|40.9090|Adalar
+Pierre Loti|28.9335|41.0535|Eyüpsultan
+Miniatürk|28.9480|41.0600|Beyoğlu
+Kapadokya|34.8300|38.6430|Nevşehir Merkez
+Göreme|34.8290|38.6430|Nevşehir Merkez
+Uçhisar|34.8050|38.6300|Nevşehir Merkez
+Ihlara Vadisi|34.3050|38.2500|Güzelyurt
+Tuz Gölü|33.4000|38.9500|Şereflikoçhisar
+Alaçatı|26.3760|38.2820|Çeşme
+Bostanlı|27.1010|38.4570|Karşıyaka
+Alsancak|27.1430|38.4370|Konak
+Kemeraltı|27.1310|38.4190|Konak
+Efes|27.3410|37.9395|Selçuk
+Şirince|27.4330|37.9430|Selçuk
+Sığacık|26.7850|38.1930|Seferihisar
+Bergama Akropolü|27.1840|39.1320|Bergama
+Cunda|26.6440|39.3350|Ayvalık
+Assos|26.3370|39.4900|Ayvacık
+Truva|26.2390|39.9570|Çanakkale Merkez
+Şehitlik|26.2190|40.0500|Eceabat
+Ölüdeniz|29.1160|36.5500|Fethiye
+Kelebekler Vadisi|29.1280|36.5000|Fethiye
+Boncuklu Koyu|29.0850|36.6350|Fethiye
+Hisarönü|29.1390|36.5700|Fethiye
+Saklıkent|29.4000|36.4740|Seydikemer
+Akyaka|28.3250|37.0540|Ula
+Türkbükü|27.3800|37.1300|Bodrum
+Yalıkavak|27.2930|37.1060|Bodrum
+Gümüşlük|27.2350|37.0550|Bodrum
+Patara|29.3150|36.2650|Kaş
+Kekova|29.8700|36.1950|Demre
+Olimpos|30.4730|36.3960|Kumluca
+Çıralı|30.4780|36.4130|Kemer
+Kaleiçi|30.7040|36.8840|Muratpaşa
+Aspendos|31.1720|36.9390|Serik
+Side|31.3900|36.7670|Manavgat
+Perge|30.8540|36.9610|Aksu
+Salda Gölü|29.6800|37.5400|Yeşilova
+Abant|31.2800|40.6100|Mudurnu
+Yedigöller|31.7480|40.9420|Bolu Merkez
+Kartalkaya|31.8000|40.5950|Bolu Merkez
+Uludağ|29.1300|40.1100|Osmangazi
+Cumalıkızık|29.1730|40.1750|Yıldırım
+Kızılay|32.8540|39.9210|Çankaya
+Tunalı Hilmi|32.8600|39.9060|Çankaya
+Anıtkabir|32.8370|39.9250|Çankaya
+Hattuşa|34.6150|40.0180|Boğazkale
+Göbeklitepe|38.9220|37.2230|Haliliye
+Balıklıgöl|38.7840|37.1480|Eyyübiye
+Nemrut Dağı|38.7410|37.9810|Kâhta
+Zeugma|37.8650|37.0580|Nizip
+Sümela|39.6580|40.6900|Maçka
+Uzungöl|40.2950|40.6190|Çaykara
+Ayder|41.1000|40.9520|Çamlıhemşin
+Ani|43.5730|40.5080|Kars Merkez
+Akdamar|43.0370|38.3410|Gevaş
+Erciyes|35.5000|38.5400|Melikgazi
+İshak Paşa Sarayı|44.1290|39.5200|Doğubayazıt

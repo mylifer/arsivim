@@ -19,7 +19,7 @@ export function useLists() {
   const s = useArchive()
   const q = useDeferredValue(s.q)
   const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q])
-  const shown = useMemo(() => sorted(base.filter(i => inNav(i, s.nav)), s.sort), [base, s.nav, s.sort])
+  const shown = useMemo(() => sorted(base.filter(i => inNav(i, s.nav)), s.sort), [base, s.nav, s.sort, s.where])
   const counts = useMemo(() => {
     const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
@@ -58,7 +58,7 @@ export function Heading({ shown, className }: { shown: Item[]; className?: strin
       <span role="status" className="mr-auto text-muted-foreground">{num(shown.length)} gönderi{fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
       {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
-      {shown.length > 0 && !picked.size && nav.kind !== "stats" && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
+      {shown.length > 0 && !picked.size && nav.kind !== "stats" && nav.kind !== "map" && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
     </div>
   )
 }
