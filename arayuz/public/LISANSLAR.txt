@@ -1,4 +1,12 @@
-Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+Arayüzde kullanılan açık kaynak parçalar
+
+shadcn/ui, Radix UI, React, Tailwind CSS, TanStack Virtual, Sonner, clsx, tailwind-merge, tw-animate-css: MIT Lisansı
+class-variance-authority: Apache 2.0
+Lucide simgeleri: ISC Lisansı
+
+Yazı tipleri
+Geist: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+Schibsted Grotesk: Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

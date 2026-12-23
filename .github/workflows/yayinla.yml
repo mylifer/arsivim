@@ -2,7 +2,7 @@ name: İmzala ve yayınla
 on:
   push:
     branches: [main]
-    paths: ["eklenti/**", yayinla.mjs, .github/workflows/yayinla.yml]
+    paths: ["eklenti/**", "arayuz/**", yayinla.mjs, .github/workflows/yayinla.yml]
   schedule:
     - cron: "23 5 * * *" # Mozilla'nın imzası geciktiyse tamamlar
   workflow_dispatch:
@@ -25,6 +25,10 @@ jobs:
           v="v$(jq -r .version eklenti/manifest.json)"
           echo "v=$v" >> "$GITHUB_OUTPUT"
           if gh release view "$v" >/dev/null 2>&1; then echo "$v zaten yayında."; else echo "yeni=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Arayüzü derle
+        if: steps.surum.outputs.yeni
+        working-directory: arayuz
+        run: node --version && npm ci --ignore-scripts --no-audit --no-fund && npm run build
       - id: imza
         name: Mozilla'ya imzalat
         if: steps.surum.outputs.yeni

@@ -1,0 +1,100 @@
+import { useDeferredValue, useEffect, useMemo, useState } from "react"
+import { Search, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { filtered, inNav, loadReading, navName, num, set, sorted, useArchive, type Item, type Nav } from "./archive"
+import { CollectionActions } from "./menus"
+import { toast } from "sonner"
+
+export const go = (nav: Nav) => { set({ nav, picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
+
+/** Süzgeçlerden geçen gönderiler, açık bölümdekiler ve bölümlerin sayıları. */
+export function useLists() {
+  const s = useArchive()
+  const q = useDeferredValue(s.q)
+  const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, q])
+  const shown = useMemo(() => sorted(base.filter(i => inNav(i, s.nav)), s.sort), [base, s.nav, s.sort])
+  const counts = useMemo(() => {
+    const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0 }
+    for (const i of base) {
+      if (i.cat) cat.set(i.cat, (cat.get(i.cat) || 0) + 1)
+      else if (i.maybe) n.unsure++
+      else n.none++
+      if (i.fav) n.fav++
+      if (i.later) n.later++
+      if (i.note) n.notes++
+      for (const c of i.cols || []) col.set(c, (col.get(c) || 0) + 1)
+    }
+    return { ...n, cat, col }
+  }, [base])
+  return { s, base, shown, counts }
+}
+
+export function SearchBox({ className, placeholder }: { className?: string; placeholder: string }) {
+  const { q, nav } = useArchive()
+  return (
+    <div className={cn("flex h-10 items-center gap-2.5 rounded-[10px] bg-muted px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring/60", className)}>
+      <Search className="size-4.5 shrink-0" aria-hidden />
+      <input id="q" value={q} onChange={e => set({ q: e.target.value, ...(nav.kind === "home" && { nav: { kind: "all" } as const }) })} onKeyDown={e => e.key === "Escape" && set({ q: "" })} placeholder={placeholder} aria-label={placeholder} className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" />
+      {q && <Button variant="ghost" size="icon-xs" aria-label="Aramayı temizle" onClick={() => set({ q: "" })}><X /></Button>}
+    </div>
+  )
+}
+
+export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
+  const { nav, picked, q } = useArchive()
+  return (
+    <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-2", className)}>
+      <h2 className="mr-2 text-[30px] leading-tight font-bold tracking-[-.03em]">{navName(nav)}</h2>
+      <span role="status" className="mr-auto text-muted-foreground">{num(shown.length)} gönderi{q && `, “${q}” araması`}</span>
+      {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
+      {nav.kind === "col" && <CollectionActions id={nav.id} />}
+      {shown.length > 0 && !picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
+    </div>
+  )
+}
+
+const HINT: Partial<Record<Nav["kind"], string>> = {
+  fav: "Bir gönderiyi açıp kalbe basınca burada toplanır.",
+  later: "Bir gönderiyi açıp saat simgesine basınca burada bekler.",
+  notes: "Bir gönderiye not yazınca burada görünür.",
+  unsure: "Emin olamadığım gönderi kalmadı.",
+  none: "Her gönderinin bir kategorisi var.",
+  col: "Gönderileri açıp “Koleksiyona ekle” diyerek buraya koyabilirsin.",
+}
+export function Empty() {
+  const { items, nav, q, platform, list } = useArchive()
+  const narrowed = q || platform || list
+  return (
+    <div className="mx-auto max-w-md py-24 text-center">
+      <h2 className="text-xl font-semibold">{!items.length ? "Arşivin henüz boş" : "Burada gönderi yok"}</h2>
+      <p className="mt-2 text-muted-foreground">{!items.length ? "Beğeni ve kaydedilenler sayfalarını taratınca gönderilerin burada kategorilere ayrılmış olarak görünür." : narrowed ? "Aramayı ya da seçtiğin süzgeçleri değiştirmeyi dene." : HINT[nav.kind] || "Bu kategoriye henüz gönderi düşmedi."}</p>
+      {!items.length && <Button size="lg" className="mt-5" onClick={() => set({ panel: "scan" })}>İlk sayfayı tara</Button>}
+      {items.length > 0 && narrowed && <Button variant="secondary" className="mt-5" onClick={() => set({ q: "", platform: "", list: "" })}>Süzgeçleri temizle</Button>}
+    </div>
+  )
+}
+
+/** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
+export function Notices({ className }: { className?: string }) {
+  const { reading: r, newVersion } = useArchive()
+  const [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
+  const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
+  if (!r && !newVersion) return null
+  let text = ""
+  if (r) {
+    const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
+    text = r.paused ? `Instagram açıklamaları duraklatıldı. ${num(r.left)} gönderi bekliyor.`
+      : r.until! > Date.now() ? `${r.why === "offline" ? "Instagram'a ulaşılamadı." : "Instagram ara verdirdi."} ${num(r.left)} gönderi kaldı, ${new Date(r.until!).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })} gibi kendiliğinden devam edecek.`
+      : `Instagram açıklamaları okunuyor: ${num(r.left)} gönderi kaldı, yaklaşık ${time}. Firefox açık olduğu sürece arka planda ilerler.`
+  }
+  return (
+    <div className={cn("grid gap-2", className)}>
+      {newVersion && <div className={box}><span className="flex-1">Arşivim {newVersion} hazır. Arşivin olduğu gibi kalır.</span>
+        <Button size="sm" id="updateBtn" onClick={async () => { if ((await browser.runtime.sendMessage({ type: "applyUpdate" })) === "scanning") toast("Tarama sürüyor. Bitince yeniden dene.") }}>Şimdi geç</Button></div>}
+      {r && <div className={box}><span className="min-w-60 flex-1">{text}</span>
+        <Button size="sm" variant="outline" onClick={async () => { await browser.runtime.sendMessage({ type: "details", paused: !r.paused }); loadReading() }}>{r.paused ? "Devam et" : "Duraklat"}</Button></div>}
+    </div>
+  )
+}

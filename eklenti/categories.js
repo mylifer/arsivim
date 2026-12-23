@@ -31,33 +31,55 @@ const Cat = (() => {
     for (const c of categories) for (const raw of c.keywords) {
       const k = norm(raw);
       if (!k) continue;
-      if (k.includes(" ")) phrases.push([" " + k, c.id]);
-      else add(k.length >= 4 ? prefix : exact, k, c.id);
+      if (k.includes(" ")) phrases.push([" " + k, c.id, raw]);
+      else add(k.length >= 4 ? prefix : exact, k, { id: c.id, raw });
     }
     return { prefix, exact, phrases, order: categories.map(c => c.id) };
   }
+  // Dönüş: { cat, words, sure }. Bir kategori ötekilerden en az iki puan öndeyse tahmin güvenilirdir
+  // (elle düzeltilmiş gönderilerde ölçüldü: önde olunca %93, kıl payı olunca %59 doğru).
   function guess(rules, item) {
     const text = " " + norm(`${item.text || ""} ${item.authorName || ""}`.replace(/https?:\/\/\S+/g, " ")) + " ";
     const hits = new Map(); // kategori -> eşleşen farklı kelimeler
-    const hit = (cs, k, w) => { for (const c of cs) { if (!hits.has(c)) hits.set(c, new Map()); hits.get(c).set(k, w); } };
+    const hit = (id, raw, w) => { if (!hits.has(id)) hits.set(id, new Map()); hits.get(id).set(raw, w); };
     for (const w of new Set(text.split(" "))) {
-      if (rules.exact.has(w)) hit(rules.exact.get(w), w, 1);
-      for (let n = 4; n <= w.length; n++) { const k = w.slice(0, n); if (rules.prefix.has(k)) hit(rules.prefix.get(k), k, 1); }
+      for (const c of rules.exact.get(w) || []) hit(c.id, c.raw, 1);
+      for (let n = 4; n <= w.length; n++) for (const c of rules.prefix.get(w.slice(0, n)) || []) hit(c.id, c.raw, 1);
     }
-    for (const [k, c] of rules.phrases) if (text.includes(k)) hit([c], k, 2);
-    let best = null, top = 0;
+    for (const [k, id, raw] of rules.phrases) if (text.includes(k)) hit(id, raw, 2);
+    let cat = null, top = 0, second = 0;
     for (const c of rules.order) {
       const score = [...(hits.get(c)?.values() || [])].reduce((a, b) => a + b, 0);
-      if (score > top) { best = c; top = score; }
+      if (score > top) { second = top; cat = c; top = score; } else if (score > second) second = score;
     }
-    return best;
+    return { cat, words: cat ? [...hits.get(cat).keys()] : [], sure: top - second >= 2 };
   }
   const authorKey = i => i.author ? i.platform + ":" + i.author.toLowerCase() : "";
-  // Öncelik: elle seçilen > hesap kuralı > anahtar kelime
-  function resolve(rules, authorRules, item) {
-    if (item.manualCat) return item.manualCat === "none" || !rules.order.includes(item.manualCat) ? null : item.manualCat;
-    const a = authorRules[authorKey(item)];
-    return a && rules.order.includes(a) ? a : guess(rules, item);
+
+  // Her gönderiye kategorisini (cat) ve nedenini (why) yazar. Öncelik: elle seçilen > hesap kuralı >
+  // net kelime tahmini > hesabın diğer gönderileri. Hiçbiri yoksa cat boş kalır, tahmin maybe alanına yazılır.
+  function classify(settings, items, cache = new Map()) {
+    const rules = compile(settings.categories), known = new Set(rules.order), byAuthor = new Map();
+    const out = items.map(i => {
+      const key = authorKey(i), rule = settings.authorRules[key];
+      if (i.manualCat) return { ...i, cat: known.has(i.manualCat) ? i.manualCat : null, why: "elle", words: [], maybe: null };
+      if (known.has(rule)) return { ...i, cat: rule, why: "hesap", words: [], maybe: null };
+      const sig = (i.text || "").length + "|" + (i.authorName || "");
+      let g = cache.get(i.id);
+      if (g?.sig !== sig) cache.set(i.id, g = { ...guess(rules, i), sig });
+      if (g.sure && key) {
+        if (!byAuthor.has(key)) byAuthor.set(key, new Map());
+        byAuthor.get(key).set(g.cat, (byAuthor.get(key).get(g.cat) || 0) + 1);
+      }
+      return { ...i, cat: g.sure ? g.cat : null, why: g.sure ? "kelime" : "", words: g.words, maybe: g.sure ? null : g.cat };
+    });
+    const usual = new Map();
+    for (const [k, m] of byAuthor) {
+      const [cat, n] = [...m].sort((a, b) => b[1] - a[1])[0];
+      if (n >= 2 && n >= 0.6 * [...m.values()].reduce((a, b) => a + b, 0)) usual.set(k, cat);
+    }
+    for (const i of out) if (!i.cat && !i.manualCat && usual.has(authorKey(i))) { i.cat = usual.get(authorKey(i)); i.why = "benzer"; i.maybe = null; }
+    return out;
   }
-  return { norm, compile, guess, resolve, authorKey };
+  return { norm, compile, guess, classify, authorKey };
 })();

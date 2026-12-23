@@ -5,9 +5,19 @@ const scans = new Map(); // sekme no -> süren tarama
 async function openApp() {
   for (const w of browser.extension.getViews({ type: "tab" })) {
     const t = await w.browser.tabs.getCurrent();
-    if (t) return browser.tabs.update(t.id, { active: true });
+    if (!t) continue;
+    await browser.windows.update(t.windowId, { focused: true });
+    return browser.tabs.update(t.id, { active: true });
   }
-  return browser.tabs.create({ url: APP });
+  return newApp(await DB.get("meta", "ownWindow"));
+}
+// Kullanıcı isterse arayüz, sekmesiz ayrı bir pencerede uygulama gibi açılır.
+async function newApp(ownWindow) {
+  if (ownWindow) return browser.windows.create({ url: APP, type: "popup", width: 1400, height: 900 });
+  const normal = (await browser.windows.getAll({ windowTypes: ["normal"] })).pop();
+  if (!normal) return browser.windows.create({ url: APP });
+  await browser.windows.update(normal.id, { focused: true });
+  return browser.tabs.create({ url: APP, windowId: normal.id });
 }
 browser.browserAction.onClicked.addListener(openApp);
 
@@ -269,6 +279,13 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "details") { if ("paused" in m) await detailState({ paused: m.paused }); return void readDetails(); }
   if (m.type === "start") return startScan(m.key, m.mode);
   if (m.type === "openApp") return void openApp();
+  if (m.type === "ownWindow") {
+    await DB.put("meta", "ownWindow", m.on);
+    // Önce yenisi açılır: son sekme önce kapanırsa Firefox da kapanır.
+    await newApp(m.on);
+    return void browser.tabs.remove(sender.tab.id);
+  }
+  if (m.type === "scanning") return scanning();
   const scan = sender.tab && scans.get(sender.tab.id);
   if (m.type === "hello") {
     if (!scan || scan.finished) return null;

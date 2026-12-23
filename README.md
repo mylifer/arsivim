@@ -15,9 +15,17 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 ## Kullan
 
 1. Instagram, X ve YouTube'a Firefox'ta giriş yapmış ol.
-2. "Tara ve ekle"ye bas, Instagram kullanıcı adını yaz.
+2. "Yenileri al"a bas, Instagram kullanıcı adını yaz.
 3. Bir satırda "Hepsini tara"ya bas. Açılan sekmeyi bitene kadar görünür tut.
-4. Sonraki seferlerde "Yenileri al" yeterli.
+4. Sonraki seferlerde aynı satırdaki "Yenileri al" yeterli.
+
+İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar.
+
+Kısayollar: `/` arama, ok tuşları gönderiler arasında gezme, ⌘ (Ctrl) ya da ⇧ ile tıklama çoklu seçim.
+
+## Kategoriler
+
+Yazısı bir kategoriye açıkça uyan gönderi oraya kendiliğinden girer. İki kategori arasında kalanlar "Emin olamadıklarım" listesinde bekler: "Birlikte bakalım" tek tek sorar, "Hepsi doğru" bir öbeği toptan onaylar.
 
 ## Instagram beğenilerinin kategorileri
 
@@ -28,8 +36,12 @@ Taramadan sonra açıklamalar arka planda tek tek okunur (saatte yaklaşık 500 
 - **X:** Ayarlar > Hesabın > Verilerinin arşivini indir.
 - **Instagram:** Hesaplar Merkezi > Bilgilerin ve izinlerin > Bilgilerini dışa aktar. Biçim olarak **JSON**, tarih aralığı olarak **Tüm zamanlar** seç.
 
-Gelen zip dosyasını "Tara ve ekle" penceresindeki "Dosya seç" ile ekle.
+Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
 ## Yedek
 
-Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Arada "Yedek indir"e bas.
+Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Arada "…" menüsünden "Yedek indir"e bas.
+
+## Geliştirme
+
+Arayüzün kaynağı `arayuz/` klasöründe (React, Tailwind CSS, shadcn/ui). `cd arayuz && npm ci && npm run build` çıktıyı `eklenti/ui/` klasörüne yazar. `eklenti/manifest.json` içindeki sürüm artırılıp `main` dalına gönderilince GitHub derler, Mozilla'ya imzalatır ve yayınlar.

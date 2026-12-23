@@ -1,0 +1,284 @@
+// Verinin arayüzdeki tek kopyası. Kalıcı olan her şey DB'ye (Firefox'un yerel veritabanı) yazılır.
+import { useSyncExternalStore } from "react"
+import { toast } from "sonner"
+
+export type Platform = "instagram" | "youtube" | "x"
+export type Item = {
+  id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
+  thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
+  detail?: string; hidden?: boolean; manualCat?: string
+  fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
+  // classify() ekler:
+  cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer"; words?: string[]; maybe?: string | null
+}
+export type Category = { id: string; name: string; keywords: string[] }
+export type Settings = {
+  categories: Category[]; authorRules: Record<string, string>; igUser?: string
+  playlists: { id: string; name: string }[]; collections: { id: string; name: string }[]
+}
+export type Source = { key: string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string }
+export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean }
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" } | { kind: "cat" | "col"; id: string }
+export type Look = "kitaplik" | "sinema"
+export type Panel = null | "scan" | "cats" | "review"
+
+export type State = {
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; scans: Record<string, Scan>
+  reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
+  look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string
+  open: string | null; picked: Set<string>; panel: Panel
+}
+
+export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X" }
+// "Instagram’da aç" gibi yazılar için
+export const AT: Record<Platform, string> = { instagram: "Instagram’da", youtube: "YouTube’da", x: "X’te" }
+export const num = (n: number) => n.toLocaleString("tr")
+export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
+
+let state: State = {
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), scans: {},
+  reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
+  sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null,
+}
+const subs = new Set<() => void>()
+export const now = () => state
+export function set(change: Partial<State>) {
+  state = { ...state, ...change }
+  for (const f of subs) f()
+}
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const useArchive = () => useSyncExternalStore(subscribe, now)
+
+/* ---------- Yükleme ---------- */
+let guesses = new Map<string, unknown>()
+const hays = new Map<string, { sig: string; hay: string }>()
+export function hay(i: Item) {
+  const sig = `${i.text.length}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  let h = hays.get(i.id)
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  return h.hay
+}
+const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
+
+export async function load() {
+  const [saved, all, keys, scans] = await Promise.all([DB.get("meta", "settings"), DB.all(), DB.keys("thumbs"), DB.scans()])
+  const settings = defaults(saved)
+  const items = all.filter(i => !i.hidden)
+  for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
+  set({ ready: true, settings, items: Cat.classify(settings, items, guesses), pics: new Set(keys), scans })
+}
+export async function loadReading() {
+  const [st = {}, all] = await Promise.all([DB.get("meta", "details"), DB.all()])
+  const left = all.filter(Parse.needsDetail).length
+  set({ reading: left ? { ...st, left } : null })
+}
+const reclassify = (items = state.items, settings = state.settings) => set({ items: Cat.classify(settings, items, guesses), settings })
+export async function saveSettings(change: Partial<Settings>) {
+  const settings = { ...state.settings, ...change }
+  if (change.categories) guesses = new Map()
+  await DB.put("meta", "settings", settings)
+  reclassify(state.items, settings)
+}
+
+/* ---------- Gönderileri değiştirme ---------- */
+export async function patch(ids: string[], change: Partial<Item>) {
+  const hit = new Set(ids)
+  await DB.patch(ids, change)
+  const items = state.items.map(i => (hit.has(i.id) ? { ...i, ...change } : i))
+  if ("manualCat" in change) reclassify(items)
+  else set({ items })
+}
+// Liste alanlarında (etiket, koleksiyon) her gönderinin kendi değeri korunur.
+export async function toggleIn(items: Item[], key: "tags" | "cols", val: string, on: boolean) {
+  const next = new Map(items.map(i => [i.id, on ? [...new Set([...(i[key] || []), val])] : (i[key] || []).filter(v => v !== val)]))
+  const groups = new Map<string, string[]>()
+  for (const [id, v] of next) groups.set(JSON.stringify(v), [...(groups.get(JSON.stringify(v)) || []), id])
+  for (const [v, ids] of groups) await DB.patch(ids, { [key]: JSON.parse(v) })
+  set({ items: state.items.map(i => (next.has(i.id) ? { ...i, [key]: next.get(i.id) } : i)) })
+}
+export const catName = (id?: string | null) => state.settings.categories.find(c => c.id === id)?.name || "Kategorisiz"
+export const colName = (id: string) => state.settings.collections.find(c => c.id === id)?.name || "Koleksiyon"
+
+export async function setCat(list: Item[], cat: string) {
+  await patch(list.map(i => i.id), { manualCat: cat })
+  const key = list.length === 1 && cat !== "none" ? Cat.authorKey(list[0]) : ""
+  const rest = key ? state.items.filter(i => !i.manualCat && i.cat !== cat && Cat.authorKey(i) === key) : []
+  if (!rest.length) return void toast(list.length === 1 ? `Taşındı: ${catName(cat)}` : `${num(list.length)} gönderi taşındı: ${catName(cat)}`)
+  // Aynı hesabın diğer gönderilerini de taşımayı öner.
+  toast(`${list[0].author} hesabının diğer ${num(rest.length)} gönderisi de "${catName(cat)}" olsun mu?`, {
+    duration: 12000,
+    action: { label: "Evet, taşı", onClick: () => saveSettings({ authorRules: { ...state.settings.authorRules, [key]: cat } }) },
+  })
+}
+export async function remove(ids: string[]) {
+  await DB.patch(ids, { hidden: true })
+  set({ picked: new Set(), open: null })
+  await load()
+  toast(`${num(ids.length)} gönderi arşivden çıkarıldı. Platformdaki beğenin duruyor.`, {
+    duration: 12000, action: { label: "Geri al", onClick: async () => { await DB.patch(ids, { hidden: false }); await load() } },
+  })
+}
+export async function newCollection(name: string) {
+  const c = { id: "c" + Date.now(), name }
+  await saveSettings({ collections: [...state.settings.collections, c] })
+  return c.id
+}
+
+/* ---------- Listeler ---------- */
+export const sameNav = (a: Nav, b: Nav) => a.kind === b.kind && ("id" in a ? a.id : "") === ("id" in b ? b.id : "")
+export function inNav(i: Item, n: Nav) {
+  switch (n.kind) {
+    case "fav": return !!i.fav
+    case "later": return !!i.later
+    case "notes": return !!i.note
+    case "unsure": return !!i.maybe
+    case "none": return !i.cat && !i.maybe
+    case "cat": return i.cat === n.id
+    case "col": return !!i.cols?.includes(n.id)
+    default: return true
+  }
+}
+export function navName(n: Nav) {
+  switch (n.kind) {
+    case "fav": return "Favoriler"
+    case "later": return "Sonra bak"
+    case "notes": return "Notlarım"
+    case "unsure": return "Emin olamadıklarım"
+    case "none": return "Kategorisiz"
+    case "cat": return catName(n.id)
+    case "col": return colName(n.id)
+    default: return "Tüm gönderiler"
+  }
+}
+export function filtered(s: State) {
+  const words = Cat.norm(s.q.replace(/#\S+/g, " ")).split(" ").filter(Boolean)
+  const tags = [...s.q.matchAll(/#(\S+)/g)].map(m => Cat.norm(m[1]))
+  return s.items.filter(i =>
+    (!s.platform || i.platform === s.platform) && (!s.list || i.lists.includes(s.list)) &&
+    words.every(w => hay(i).includes(w)) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
+}
+export function sorted(list: Item[], sort: string) {
+  // Tarihi bilinmeyenler iki yönde de sona kalır.
+  const dated = (a: Item, b: Item, dir: number) => +!a.date - +!b.date || dir * ((a.date || 0) - (b.date || 0)) || b.order - a.order
+  const by: Record<string, (a: Item, b: Item) => number> = {
+    new: (a, b) => b.order - a.order, old: (a, b) => a.order - b.order, dateOld: (a, b) => dated(a, b, 1), dateNew: (a, b) => dated(a, b, -1),
+  }
+  return [...list].sort(by[sort] || by.dateNew)
+}
+
+/* ---------- Gönderi bilgileri ---------- */
+export const hasPic = (i: Item, pics: Set<string>) => !!i.thumb && (i.platform !== "instagram" || pics.has(i.id))
+export const who = (i: Item) => (i.platform === "youtube" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
+export function body(i: Item) {
+  return i.text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")
+}
+export const title = (i: Item) => body(i).split("\n").map(l => l.trim()).find(Boolean) || body(i)
+// Her kategorinin listedeki yerine göre sabit bir rengi olur (komşular birbirinden uzak tonlar alır).
+export function hue(id?: string | null) {
+  const n = state.settings.categories.findIndex(c => c.id === id)
+  return n < 0 ? 100 : Math.round(25 + n * 137.5) % 360
+}
+export function whyText(i: Item) {
+  const w = (i.words || []).slice(0, 3).map(x => `“${x}”`).join(", ")
+  if (i.why === "elle") return "Kategoriyi sen seçtin."
+  if (i.why === "hesap") return "Bu hesabın gönderileri hep bu kategoriye gidiyor."
+  if (i.why === "kelime") return `Neden burada? Yazısında ${w} geçiyor.`
+  if (i.why === "benzer") return "Neden burada? Bu hesabın diğer gönderileri çoğunlukla burada."
+  if (i.maybe) return `Emin değilim. Yazısında ${w} geçiyor, “${catName(i.maybe)}” olabilir.`
+  return "Yazısında hiçbir kategorinin kelimesi geçmiyor."
+}
+
+/* ---------- Benzer gönderiler: ortak ve seyrek kelimelere göre ---------- */
+let index: { items: Item[]; posts: Map<string, number[]>; words: string[][]; size: number[] } | null = null
+const stems = (i: Item) => [...new Set(Cat.norm(`${i.text} ${(i.tags || []).join(" ")}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 3).map(w => w.slice(0, 6)))]
+export function similar(item: Item, count = 6) {
+  // Dizin pahalı olduğu için yalnızca gönderi sayısı değişince yenilenir.
+  if (index?.items.length !== state.items.length) {
+    const words = state.items.map(stems), posts = new Map<string, number[]>()
+    words.forEach((ws, n) => { for (const w of ws) posts.has(w) ? posts.get(w)!.push(n) : posts.set(w, [n]) })
+    const idf = (w: string) => Math.log(words.length / posts.get(w)!.length)
+    index = { items: state.items, posts, words, size: words.map(ws => Math.sqrt(ws.reduce((a, w) => a + idf(w) ** 2, 0)) || 1) }
+  }
+  const { items, posts, size } = index, scores = new Map<number, number>()
+  const mine = stems(item).filter(w => (posts.get(w)?.length || 0) > 1 && posts.get(w)!.length < items.length * 0.1)
+  for (const w of mine) {
+    const p = posts.get(w)!, v = Math.log(items.length / p.length) ** 2
+    for (const n of p) scores.set(n, (scores.get(n) || 0) + v)
+  }
+  const at = items.findIndex(i => i.id === item.id), own = size[at] || 1
+  const byId = new Map(state.items.map(i => [i.id, i]))
+  return [...scores].filter(([n]) => n !== at).map(([n, v]) => [n, v / (size[n] * own)] as const).filter(([, v]) => v > 0.12)
+    .sort((a, b) => b[1] - a[1]).slice(0, count).map(([n]) => byId.get(items[n].id)).filter(i => !!i)
+}
+
+/* ---------- Geçmişte bugün ---------- */
+const COUNT = ["", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz", "Dokuz", "On"]
+export type Memory = { item: Item; label: string }
+export function memories(items: Item[], pics: Set<string>, today = new Date()): Memory[] {
+  const good = items.filter(i => hasPic(i, pics) && i.text.length > 12)
+  const year = today.getFullYear(), noon = new Date(year, today.getMonth(), today.getDate(), 12).getTime()
+  const near = (span: number) => good.flatMap(item => {
+    const ms = item.likedAt || item.date, d = ms && new Date(ms)
+    if (!d || d.getFullYear() >= year) return []
+    const off = Math.abs(new Date(year, d.getMonth(), d.getDate(), 12).getTime() - noon) / 864e5
+    if (off > span + 0.1) return []
+    const n = year - d.getFullYear()
+    return [{ item, off, label: `${COUNT[n] || n} yıl önce ${off < 0.5 ? "bugün" : "bu hafta"} ${item.likedAt ? "beğendin" : "paylaşılmış"}` }]
+  }).sort((a, b) => a.off - b.off || (b.item.date || 0) - (a.item.date || 0))
+  const found = near(3).slice(0, 12)
+  if (found.length) return found
+  return good.length ? [{ item: good[Math.floor(Math.random() * good.length)], label: "Arşivinden" }] : []
+}
+export function surprise() {
+  const list = state.items.filter(i => hasPic(i, state.pics))
+  const i = list[Math.floor(Math.random() * list.length)]
+  return i ? { item: i, label: "Arşivinden rastgele" } : null
+}
+
+/* ---------- Dosya ve yedek ---------- */
+export async function importFile(f: File) {
+  const r = await Import.read(f)
+  if (r.backup) {
+    const have = new Map((await DB.all()).map(i => [i.id, i]))
+    await DB.putItems(r.backup.items.map(i => {
+      const old = have.get(i.id)
+      return old ? { ...DB.merge(old, i), manualCat: i.manualCat || old.manualCat } : i
+    }))
+    const b = defaults(r.backup.settings), mine = state.settings.collections.filter(c => !b.collections.some(x => x.id === c.id))
+    await saveSettings({ ...b, collections: [...b.collections, ...mine] })
+    return `Yedek geri yüklendi: ${num(r.backup.items.length)} gönderi.`
+  }
+  let added = 0
+  for (let n = 0; n < r.items.length; n += 500) added += (await DB.upsert(r.items.slice(n, n + 500))).filter(x => x.isNew).length
+  return `${f.name}: ${num(r.items.length)} gönderi bulundu, ${num(added)} tanesi yeni.`
+}
+export async function backup() {
+  const blob = new Blob([JSON.stringify({ arsivim: 1, settings: state.settings, items: await DB.all() })], { type: "application/json" })
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `arsivim-yedek-${new Date().toISOString().slice(0, 10)}.json` })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+
+/* ---------- Arka plandan gelen haberler ---------- */
+let timer = 0, dirty = false
+async function refresh() {
+  timer = 0
+  if (document.hidden) { dirty = true; return } // Tarama sekmesi öndeyken liste boşuna yenilenmez.
+  dirty = false
+  const t = performance.now()
+  await load(); await loadReading()
+  cost = performance.now() - t
+}
+let cost = 0
+const later = () => { timer ||= window.setTimeout(refresh, Math.max(2500, cost * 10)) }
+export const checkUpdate = async () => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion" }) })
+export function start() {
+  browser.runtime.onMessage.addListener((m: any) => {
+    if (m.type === "changed") later()
+    if (m.type === "detail" && !document.hidden) later()
+    if (m.type === "update") checkUpdate()
+  })
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && dirty) refresh() })
+  browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
+  load().then(() => { loadReading(); checkUpdate() })
+}

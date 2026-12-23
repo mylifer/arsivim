@@ -46,10 +46,14 @@ if (!sent) {
     up = await api("GET", `upload/${up.uuid}/`);
   }
   if (!up.valid) fail("Denetimden geçmedi: " + JSON.stringify((up.validation?.messages || []).filter(m => m.type === "error").map(m => m.message)));
-  await api("PUT", `addon/${encodeURIComponent(gecko.id)}/`, { version: {
-    upload: up.uuid,
-    approval_notes: "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X and YouTube while the user scans them, and stores the posts locally in IndexedDB. Nothing is sent to any server. No build step: the submitted files are the source.",
-  } });
+  // Arayüz derlenmiş olduğu için Mozilla kaynak kodunu da ister; kaynak yalnızca form olarak gönderilebilir.
+  rmSync("kaynak.zip", { force: true });
+  execFileSync("zip", ["-qr", "kaynak.zip", "arayuz", "eklenti", "-x", "arayuz/node_modules/*", "eklenti/ui/*"]);
+  const ver = new FormData();
+  ver.set("upload", up.uuid);
+  ver.set("source", new Blob([readFileSync("kaynak.zip")]), "kaynak.zip");
+  ver.set("approval_notes", "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X and YouTube while the user scans them, and stores the posts locally in IndexedDB. Nothing is sent to any server. Only eklenti/ui is built (React, Tailwind CSS, shadcn/ui): run `npm ci && npm run build` in arayuz/ with Node 22; output goes to eklenti/ui. All other files are the source as is.");
+  await api("POST", `addon/${encodeURIComponent(gecko.id)}/versions/`, ver);
   console.log(`${version} imza için gönderildi.`);
 }
 // İmza çoğunlukla dakikalar içinde gelir; Mozilla elle incelemeye alırsa günlük çalışma sonra devralır.

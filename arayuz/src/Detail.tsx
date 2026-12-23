@@ -1,0 +1,108 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Clock, ExternalLink, Folder, FolderPlus, Heart, Trash2, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
+import { AT, body, colName, day, hasPic, patch, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
+import { CollectionMenu } from "./menus"
+import { Pic, VideoMark } from "./Pic"
+
+const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{children}</p>
+
+export function CatSelect({ item }: { item: Item }) {
+  const { settings } = useArchive()
+  return (
+    <Select value={item.cat || (item.maybe ? "" : "none")} onValueChange={v => setCat([item], v)}>
+      <SelectTrigger aria-label="Kategori" className="w-full font-semibold data-[size=default]:h-10"><SelectValue placeholder="Kategori seç" /></SelectTrigger>
+      <SelectContent>
+        {settings.categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+        <SelectItem value="none">Kategorisiz</SelectItem>
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function Detail({ item: i }: { item: Item }) {
+  const s = useArchive()
+  const [full, setFull] = useState(false)
+  const [note, setNote] = useState(i.note || "")
+  const [tag, setTag] = useState("")
+  const pending = useRef<{ id: string; note: string } | null>(null)
+  const flush = () => {
+    if (!pending.current) return
+    const { id, note } = pending.current
+    pending.current = null
+    patch([id], { note: note.trim() })
+  }
+  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); return flush }, [i.id])
+  useEffect(() => { const t = setTimeout(flush, 600); return () => clearTimeout(t) }, [note])
+  const near = useMemo(() => similar(i, 6), [i.id, s.items.length])
+  const allTags = useMemo(() => [...new Set(s.items.flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "tr")), [s.items])
+  const head = title(i), text = body(i), long = text.length > head.length + 3 || head.length > 140
+  const pic = hasPic(i, s.pics)
+  const addTag = (e: React.FormEvent) => {
+    e.preventDefault()
+    const t = tag.replace(/^#/, "").trim().replace(/\s+/g, "-")
+    if (t) toggleIn([i], "tags", t, true)
+    setTag("")
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {pic && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Pic item={i} large /><VideoMark item={i} /></div>}
+      <div>
+        <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
+        {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}
+        {long && <button type="button" className="mt-1 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setFull(!full)}>{full ? "Kısalt" : "Yazının tamamı"}</button>}
+        <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)].filter(Boolean).join(", ")}</p>
+      </div>
+      <div className="flex gap-2">
+        <Button asChild size="lg" className="flex-1 bg-foreground text-background hover:bg-foreground/85"><a href={i.url} target="_blank" rel="noreferrer"><ExternalLink />{AT[i.platform]} aç</a></Button>
+        <Button variant="outline" size="icon-lg" aria-label="Favori" aria-pressed={!!i.fav} title="Favori" onClick={() => patch([i.id], { fav: !i.fav })}><Heart className={cn("size-5", i.fav && "fill-current")} /></Button>
+        <Button variant="outline" size="icon-lg" aria-label="Sonra bak" aria-pressed={!!i.later} title="Sonra bak" className={cn(i.later && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85")} onClick={() => patch([i.id], { later: !i.later })}><Clock className="size-5" /></Button>
+      </div>
+      <div>
+        <CatSelect item={i} />
+        <p className="mt-1.5 text-[13px] text-muted-foreground">{whyText(i)}</p>
+      </div>
+      <div>
+        <Label>Koleksiyonlar</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {(i.cols || []).filter(c => s.settings.collections.some(x => x.id === c)).map(c => (
+            <span key={c} className="flex items-center gap-1.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium"><Folder className="size-3.5" aria-hidden />{colName(c)}
+              <Button variant="ghost" size="icon-xs" className="size-5" aria-label={colName(c) + " koleksiyonundan çıkar"} onClick={() => toggleIn([i], "cols", c, false)}><X /></Button></span>
+          ))}
+          <CollectionMenu items={[i]}><Button variant="outline" size="xs" className="h-7"><FolderPlus />Koleksiyona ekle</Button></CollectionMenu>
+        </div>
+      </div>
+      <div>
+        <Label>Etiketler</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {(i.tags || []).map(t => (
+            <span key={t} className="flex items-center gap-0.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium">
+              <button type="button" className="hover:underline" title="Bu etiketi ara" onClick={() => set({ q: "#" + t, nav: { kind: "all" } })}>{t}</button>
+              <Button variant="ghost" size="icon-xs" className="size-5" aria-label={t + " etiketini sil"} onClick={() => toggleIn([i], "tags", t, false)}><X /></Button>
+            </span>
+          ))}
+          <form onSubmit={addTag} className="min-w-28 flex-1">
+            <Input value={tag} onChange={e => setTag(e.target.value)} list="tags" aria-label="Etiket ekle" placeholder="Etiket yaz, Enter’a bas" className="h-7 px-2.5 text-[13px] md:text-[13px]" />
+            <datalist id="tags">{allTags.map(t => <option key={t} value={t} />)}</datalist>
+          </form>
+        </div>
+      </div>
+      <label className="block"><Label>Notum</Label>
+        <Textarea value={note} rows={2} placeholder="Neden sakladın?" onChange={e => { setNote(e.target.value); pending.current = { id: i.id, note: e.target.value } }} className="min-h-16 resize-none text-sm" />
+      </label>
+      {near.length > 0 && (
+        <div>
+          <Label>Benzer gönderiler</Label>
+          <div className="grid grid-cols-3 gap-2">
+            {near.map(n => <button key={n.id} type="button" aria-label={title(n).slice(0, 80)} title={title(n).slice(0, 160)} onClick={() => set({ open: n.id })} className="relative block aspect-square overflow-hidden rounded-[10px] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&_.tile]:p-2 [&_.tile]:text-[11px]"><Pic item={n} /></button>)}
+          </div>
+        </div>
+      )}
+      <Button variant="ghost" size="sm" className="-ml-2.5 self-start text-muted-foreground" onClick={() => remove([i.id])}><Trash2 />Arşivden çıkar</Button>
+    </div>
+  )
+}

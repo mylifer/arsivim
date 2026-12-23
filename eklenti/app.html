@@ -5,85 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arşivim</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui/app.css">
 </head>
 <body>
-<aside>
-  <h1><img src="icon.svg" alt="" width="34" height="34">Arşivim</h1>
-  <button id="openScan">Tara ve ekle</button>
-  <nav id="cats" aria-label="Kategoriler"></nav>
-  <button id="editCats" class="quiet">Kategorileri düzenle</button>
-  <small id="version"></small>
-</aside>
-<main>
-  <header>
-    <input id="q" type="search" placeholder="Gönderilerde ara" aria-label="Gönderilerde ara">
-    <div id="platforms" class="seg" role="group" aria-label="Platform"></div>
-    <select id="list" aria-label="Liste">
-      <option value="">Beğenilen ve kaydedilen</option>
-      <option value="liked">Beğenilenler</option>
-      <option value="saved">Kaydedilenler</option>
-    </select>
-    <select id="sort" aria-label="Sıralama">
-      <optgroup label="Paylaşım tarihi">
-        <option value="dateNew">Yeniden eskiye</option>
-        <option value="dateOld">Eskiden yeniye</option>
-      </optgroup>
-      <optgroup label="Beğenme ve kaydetme sırası">
-        <option value="new">Son beğendiğin önce</option>
-        <option value="old">İlk beğendiğin önce</option>
-      </optgroup>
-    </select>
-  </header>
-  <div id="update" class="notice" hidden><span id="updateText"></span><button id="updateBtn">Şimdi geç</button></div>
-  <div id="reading" class="notice" hidden><span id="readingText"></span><button id="readingBtn"></button></div>
-  <div id="heading"><h2 id="viewName" tabindex="-1"></h2><span id="viewCount" role="status"></span><button id="selectAll" class="quiet">Hepsini seç</button></div>
-  <div id="home" hidden></div>
-  <div id="grid"></div>
-  <div id="empty" hidden></div>
-  <div id="more"></div>
-</main>
-
-<div id="bulk" hidden>
-  <strong id="bulkCount"></strong>
-  <select id="bulkCat" aria-label="Seçilenleri kategoriye taşı"></select>
-  <button id="bulkRemove" class="quiet">Arşivden çıkar</button>
-  <button id="bulkClear" class="quiet">Seçimi bırak</button>
-</div>
-<div id="toast" role="status" hidden></div>
-
-<dialog id="scanDlg" aria-labelledby="scanTitle">
-  <div class="dlgHead"><h2 id="scanTitle">Tara ve ekle</h2><button class="quiet" data-close>Kapat</button></div>
-  <p>Bir sayfayı taratınca yeni sekmede açılır ve en eskiye doğru kendiliğinden kayar. Bitene kadar o sekmeyi açık ve görünür tut. O sitede giriş yapmış olman gerekir.</p>
-  <p>Instagram beğenileri önce yazısız gelir. Açıklamaları sonra arka planda okunur ve kategorileri kendiliğinden dolar.</p>
-  <label>Instagram kullanıcı adın <input id="igUser" autocomplete="off" spellcheck="false" placeholder="kullaniciadi"></label>
-  <div id="sources"></div>
-  <form id="plForm"><label>YouTube oynatma listesi ekle <input id="plUrl" placeholder="Listenin adresini yapıştır"></label><button>Ekle</button></form>
-  <section>
-    <h3>En eskiler için: indirdiğin dosyayı ekle</h3>
-    <p>X, sayfasında yaklaşık son 3.200 beğeniyi gösterir. Daha eskileri X'ten ve Instagram'dan indirdiğin arşiv dosyasıyla gelir. Zip dosyasını açmadan seçebilirsin.</p>
-    <div id="drop"><button id="pick">Dosya seç</button><span>ya da dosyayı buraya bırak</span></div>
-    <input id="file" type="file" accept=".zip,.json,.js,.html" multiple hidden>
-    <p id="importMsg" role="status"></p>
-  </section>
-  <section>
-    <h3>Yedek</h3>
-    <p>Yedek dosyası gönderilerini ve kategorilerini içerir, küçük resimleri içermez. Geri yüklemek için yukarıdan aynı dosyayı seç.</p>
-    <button id="backup">Yedek indir</button>
-  </section>
-</dialog>
-
-<dialog id="catDlg" aria-labelledby="catTitle">
-  <div class="dlgHead"><h2 id="catTitle">Kategorileri düzenle</h2><button class="quiet" data-close>Vazgeç</button></div>
-  <p>Gönderinin metninde bu kelimeler geçerse kategoriye kendiliğinden girer. Kelimeleri virgülle ayır. Birden fazla kategori uyarsa en çok kelimesi geçen seçilir.</p>
-  <div id="catRows"></div>
-  <div class="dlgFoot"><button id="addCat">Kategori ekle</button><button id="saveCats" class="primary">Kaydet</button></div>
-</dialog>
+<div id="root"></div>
 <script src="sources.js"></script>
 <script src="db.js"></script>
 <script src="parse.js"></script>
 <script src="categories.js"></script>
 <script src="importers.js"></script>
-<script src="app.js"></script>
+<script type="module" src="ui/app.js"></script>
 </body>
 </html>
