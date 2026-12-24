@@ -384,14 +384,19 @@ export function surprise() {
 }
 
 /* ---------- Dosya ve yedek ---------- */
-export async function importFile(f: File) {
+/** tell: 0 ile 1 arasında ne kadarının eklendiği. */
+export async function importFile(f: File, tell: (part: number) => void) {
   const r = await Import.read(f)
   if (r.backup) {
     const have = new Map((await DB.all()).map(i => [i.id, i]))
-    await DB.putItems(r.backup.items.map(i => {
-      const old = have.get(i.id)
-      return old ? { ...DB.merge(old, i), manualCat: i.manualCat || old.manualCat } : i
-    }))
+    const all = r.backup.items
+    for (let n = 0; n < all.length; n += 1000) {
+      await DB.putItems(all.slice(n, n + 1000).map(i => {
+        const old = have.get(i.id)
+        return old ? { ...DB.merge(old, i), manualCat: i.manualCat || old.manualCat } : i
+      }))
+      tell(Math.min(1, (n + 1000) / all.length))
+    }
     const b = defaults(r.backup.settings), mine = state.settings.collections.filter(c => !b.collections.some(x => x.id === c.id))
     await saveSettings({ ...b, collections: [...b.collections, ...mine] })
     const old = await DB.scans()
@@ -399,10 +404,13 @@ export async function importFile(f: File) {
     return `Yedek geri yüklendi: ${num(r.backup.items.length)} gönderi.`
   }
   let added = 0
-  for (let n = 0; n < r.items.length; n += 500) added += (await DB.upsert(r.items.slice(n, n + 500))).filter(x => x.isNew).length
+  for (let n = 0; n < r.items.length; n += 500) {
+    added += (await DB.upsert(r.items.slice(n, n + 500))).filter(x => x.isNew).length
+    tell(Math.min(1, (n + 500) / r.items.length))
+  }
   const at = r.items[0].platform
   await DB.put("meta", "scan:file-" + at, { last: Date.now(), found: r.items.length, added, reason: "end", fullDone: true, total: r.items.length })
-  return `${f.name}: ${num(r.items.length)} gönderi bulundu, ${num(added)} tanesi yeni.`
+  return `Dosyada ${num(r.items.length)} gönderi var. ${added === r.items.length ? "Hepsi arşivine eklendi." : added ? `${num(added)} tanesi eklendi, ötekiler zaten arşivindeydi.` : "Hepsi zaten arşivinde, eklenecek yeni gönderi yok."}`
 }
 export async function backup() {
   const blob = new Blob([JSON.stringify({ arsivim: 1, settings: state.settings, scans: await DB.scans(), items: await DB.all() })], { type: "application/json" })

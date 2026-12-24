@@ -60,7 +60,7 @@ export function ScanDialog() {
 function ScanBody() {
   const s = useArchive()
   const user = useRef<HTMLInputElement>(null), list = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null)
-  const [msg, setMsg] = useState({ text: "", bad: false }), [over, setOver] = useState(false)
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean; at?: number }>({ text: "" }), busy = msg.at !== undefined, [over, setOver] = useState(false)
 
   const all = allSources(s.settings), byKey = new Map(s.live.map(l => [l.key, l]))
   const rows = all.map(src => ({ src, ...status(src, s.scans[src.key], byKey.get(src.key)) }))
@@ -96,18 +96,21 @@ function ScanBody() {
     el.value = ""
   }
   async function add(files: File[]) {
+    if (!files.length || busy) return
     const lines: string[] = []
     let bad = false
     for (const f of files) {
-      setMsg({ text: `${f.name} okunuyor…`, bad: false })
-      try { lines.push(await importFile(f)) } catch (e) {
+      const n = files.length > 1 ? `${files.indexOf(f) + 1}. dosya` : "Dosya"
+      setMsg({ text: `${n} okunuyor. Büyükse birkaç dakika sürebilir, pencereyi kapatma.`, at: 0 })
+      try { lines.push(await importFile(f, at => setMsg({ text: `${n} arşivine ekleniyor.`, at }))) } catch (e) {
         console.error(e)
         bad = true
         lines.push(`${f.name} eklenemedi. ${e instanceof SyntaxError ? "Dosya bozuk ya da beklenen türde değil." : (e as Error).message}`)
       }
     }
-    setMsg({ text: lines.join(" "), bad })
+    setMsg({ text: "Gönderiler düzenleniyor.", at: 1 })
     await load()
+    setMsg({ text: lines.join(" "), bad })
     browser.runtime.sendMessage({ type: "details" })
     loadReading()
   }
@@ -128,6 +131,9 @@ function ScanBody() {
         ) : <Button data-all onClick={() => run(main.map(r => r.src))}>{done ? "Hepsini güncelle" : "Hepsini al"}</Button>}
       </div>
       {active && active.state !== "run" && <p role="status" className="flex items-center gap-2.5 rounded-xl bg-secondary px-4 py-3 text-sm"><CirclePause className="size-4.5 shrink-0 text-warn" aria-hidden />{active.state === "hidden" ? "Tarama, sekmesi önde değilken ilerlemez. Sürmesi için “Tarama sekmesine git”e bas." : liveText(active)}</p>}
+      <div id="importMsg" role="status" className={cn("rounded-xl bg-secondary px-4 py-3 text-sm font-medium empty:hidden", msg.bad && "text-destructive")}>{msg.text && <>{msg.text}
+        {busy && <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-accent"><div className={cn("h-full rounded-full bg-primary transition-[width]", !msg.at && "w-1/4 animate-pulse")} style={msg.at ? { width: `${Math.round(msg.at * 100)}%` } : undefined} /></div>}</>}
+      </div>
       </div>
       <div className="grid min-h-0 gap-6 overflow-y-auto px-6 py-5">
       <div className="grid items-start gap-x-6 gap-y-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
@@ -162,7 +168,7 @@ function ScanBody() {
               {p !== "youtube" && (
                 <Row id={"file-" + p} tone={f ? "done" : "none"} tag={f ? "Eklendi" : "İsteğe bağlı"} label="En eskiler, arşiv dosyasından" n={f?.found || 0}
                   text={f ? `Son dosya ${ago(f.last)} eklendi.` : p === "x" ? "X, sayfasında en eski beğenilerini göstermez. Onlar X’ten indirdiğin dosyayla gelir." : "Sayfada görünmeyen eski beğenilerin varsa Instagram’dan indirdiğin dosyayla gelir."}>
-                  <Button size="sm" variant="outline" onClick={() => file.current!.click()}><FileDown />Dosya seç</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => file.current!.click()}><FileDown />Dosya seç</Button>
                 </Row>
               )}
             </ul>
@@ -186,10 +192,9 @@ function ScanBody() {
         <h3 className="font-semibold">Dosyadan ekle</h3>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">X’ten ya da Instagram’dan indirdiğin arşivi veya daha önce aldığın yedeği seç. Zip dosyasını açma.</p>
         <div onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]) }} className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-input p-4 text-sm text-muted-foreground", over && "border-primary bg-accent")}>
-          <Button variant="secondary" onClick={() => file.current!.click()}>Dosya seç</Button>ya da dosyayı buraya bırak
+          <Button variant="secondary" disabled={busy} onClick={() => file.current!.click()}>Dosya seç</Button>ya da dosyayı buraya bırak
           <input ref={file} id="file" type="file" accept=".zip,.json,.js,.html" multiple hidden onChange={async e => { const el = e.currentTarget; await add([...el.files!]); el.value = "" }} />
         </div>
-        <p id="importMsg" role="status" className={cn("mt-2 text-sm font-medium empty:hidden", msg.bad && "text-destructive")}>{msg.text}</p>
       </section>
       <section>
         <h3 className="font-semibold">Yedek</h3><p className="mt-1 mb-3 text-sm text-muted-foreground">Gönderilerini, notlarını ve kategorilerini içerir, küçük resimleri içermez. Geri yüklemek için aynı dosyayı “Dosya seç” ile ekle.</p>
