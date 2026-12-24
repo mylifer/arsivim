@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { set, useArchive } from "./archive"
 import { CatsDialog } from "./CatsDialog"
 import { Kitaplik } from "./Kitaplik"
+import { Passing } from "./FromX"
 import { PhoneDialog } from "./PhoneDialog"
 import { ReviewDialog } from "./ReviewDialog"
 import { ScanDialog } from "./ScanDialog"
@@ -29,6 +30,7 @@ export function App() {
   return (
     <>
       {sinema ? <Sinema /> : <Kitaplik />}
+      {s.settings.xShow && !s.open && !s.panel && <Passing />}
       <ScanDialog />
       <CatsDialog />
       <SettingsDialog />

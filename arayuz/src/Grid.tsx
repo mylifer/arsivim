@@ -4,7 +4,7 @@ import { Clock, CloudOff, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
-import { catName, hasPic, num, now, patch, PLATFORMS, set, title, useArchive, who, type Item } from "./archive"
+import { catName, hasPic, lacksPic, num, now, patch, PLATFORMS, set, title, useArchive, who, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
 
 type Row = { head: string; cat?: string; items: Item[] } | { cells: Item[] }
@@ -137,7 +137,7 @@ const Cell = memo(function Cell({ item: i, h, caption, open, picked, picking, on
   item: Item; h: number; caption: boolean; open: boolean; picked: boolean; picking: boolean; pic: boolean; onPick: (id: string, on: boolean, range: boolean) => void
 }) {
   return (
-    <div className="group relative min-w-0">
+    <div className="group relative min-w-0" data-lacks={lacksPic(i) ? i.id : undefined}>
       <button
         type="button" title={caption ? undefined : title(i).slice(0, 160)} aria-label={`${title(i).slice(0, 80)}, ${PLATFORMS[i.platform]}`} aria-pressed={open}
         onClick={e => (picking || e.metaKey || e.ctrlKey || e.shiftKey ? onPick(i.id, !picked, e.shiftKey) : set({ open: i.id }))}

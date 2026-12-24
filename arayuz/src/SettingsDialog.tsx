@@ -84,7 +84,7 @@ function Body() {
           control={<Switch id="fillOn" checked={!!s.fillOn} onCheckedChange={turnFill} />}>
           {s.fillOn && <p id="fillState" className="mt-2 text-sm font-medium">{fill.on && fill.left > 0 ? fillText(fill) : fill.error === "izin" ? "Devam etmek için izin gerekiyor: bu anahtarı kapatıp yeniden aç." : fill.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Eksik tweet kalmadı."}</p>}
         </Line>
-        <Line id="xShow" title="Eski tweet’lerin resmini X’ten göster" text="Açtığın eski tweet X’in resmî kutusunda görünür, resmi arşivine de kaydedilir. X hangi tweet’e baktığını görebilir."
+        <Line id="xShow" title="Eski tweet’lerin resimlerini getir" text="Açtığın ve listede ekranına gelen eski tweet’lerin resimleri sırayla X’ten gelir, arşivine de kaydedilir. X hangi tweet’lere baktığını görebilir."
           control={<Switch id="xShow" checked={!!s.xShow} onCheckedChange={turnShow} />} />
         <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın."
           control={<Switch id="watchOn" checked={!!s.watchOn} onCheckedChange={turnWatch} />}>

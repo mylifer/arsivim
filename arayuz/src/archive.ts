@@ -396,6 +396,14 @@ export async function setPlace(i: Item, id: string) { await patch([i.id], { plac
 /* ---------- Gönderi bilgileri ---------- */
 /** Resmi arşivde olmayan ama X'te resmi ya da videosu olabilecek tweet. X'in arşiv dosyası resim adreslerini vermez. */
 export const lacksPic = (i: Item) => i.platform === "x" && !i.thumb && !i.gone && !i.looked && (!!i.pic || (!i.author && !i.filled && (!i.text || /https:\/\/t\.co\/\w+\s*$/.test(i.text))))
+const fresh = new Map<string, Partial<Item>>()
+let freshAt: ReturnType<typeof setTimeout> | undefined
+function putFresh() {
+  clearTimeout(freshAt); freshAt = undefined
+  const got = new Map(fresh)
+  fresh.clear()
+  set({ items: state.items.map(i => (got.has(i.id) ? { ...i, ...got.get(i.id) } : i)) })
+}
 /** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
 export async function turnShow(on: boolean) {
   if (on && !(await browser.permissions.request({ origins: ["https://platform.twitter.com/*", "https://cdn.syndication.twimg.com/*", "https://pbs.twimg.com/*"] }))) return void toast("İzin verilmediği için resimler X’ten gösterilmeyecek.")
@@ -569,7 +577,12 @@ export function start() {
   browser.runtime.onMessage.addListener((m: any) => {
     if (m.type === "changed") later()
     if (m.type === "detail" && !document.hidden) later()
-    if (m.type === "shown") set({ items: state.items.map(i => (i.id === m.id ? { ...i, ...m.change } : i)) })
+    if (m.type === "shown" && m.change) {
+      // Büyük arşivde listeyi her resimde yeniden kurmak kasar: gelenler toplu işlenir.
+      fresh.set(m.id, m.change)
+      if (state.open === m.id) putFresh()
+      else freshAt ||= setTimeout(putFresh, 3000)
+    }
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })

@@ -3,7 +3,7 @@ import { Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { bare, corrected, fillText, filtered, inNav, loadReading, navName, num, saveSettings, set, sorted, turnFill, useArchive, type Item, type Nav } from "./archive"
+import { bare, corrected, fillText, filtered, inNav, lacksPic, loadReading, navName, num, saveSettings, set, sorted, turnFill, turnShow, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
@@ -94,13 +94,14 @@ export function Notices({ className }: { className?: string }) {
   const { reading: r, newVersion, live, settings, items, fill } = useArchive()
   const missing = useMemo(() => (settings.fillOn === undefined ? items.filter(Parse.needsFill).length : 0), [items, settings.fillOn])
   const ask = missing > 100, permit = !!settings.fillOn && fill.error === "izin", busyFill = !!settings.fillOn && fill.on && fill.left > 0
+  const lost = useMemo(() => (settings.xShow === undefined ? items.filter(lacksPic).length : 0), [items, settings.xShow]), pics = lost > 20 && !ask && !permit
   const [told, setTold] = useState(() => localStorage.told === "2")
   const offer = !told && items.length > 0 && !settings.bigPics
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill) return null
+  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -120,7 +121,10 @@ export function Notices({ className }: { className?: string }) {
         <Button size="sm" variant="ghost" onClick={() => turnFill(false)}>Vazgeç</Button></div>}
       {busyFill && <div id="fillNow" className={box}><span className="min-w-60 flex-1">{fillText(fill)}</span>
         <Button size="sm" variant="outline" onClick={() => turnFill(false)}>Durdur</Button></div>}
-      {offer && !ask && !permit && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
+      {pics && <div className={box}><span className="min-w-60 flex-1">Eski X beğenilerinin resimleri arşivinde yok. İzin verirsen ekranına gelen tweet’lerin resimleri sırayla X’ten gelir ve arşivinde kalır. X hangi tweet’lere baktığını görebilir.</span>
+        <Button size="sm" id="showYes" onClick={() => turnShow(true)}>Resimleri getir</Button>
+        <Button size="sm" variant="ghost" onClick={() => saveSettings({ xShow: false })}>Şimdi değil</Button></div>}
+      {offer && !ask && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
         <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
         <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>

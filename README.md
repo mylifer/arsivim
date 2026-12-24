@@ -87,7 +87,7 @@ Harita verisi: © OpenStreetMap katkıcıları (ODbL), Natural Earth, GeoNames (
 
 ## Eski tweet'lerin resimleri
 
-X'in arşiv dosyası resimleri içermez. Bir eski tweet'i açıp "X'ten göster"e bir kez basarsan, açtığın eski tweet'ler bundan sonra X'in resmî kutusunda görünür ve resimleri arşivine kaydedilir. X o sırada hangi tweet'e baktığını görebilir. Ayarlar'dan kapatabilirsin.
+X'in arşiv dosyası resimleri içermez. "Resimleri getir"e bir kez basarsan, açtığın ve listede ekranına gelen eski tweet'lerin resimleri sırayla X'ten gelir ve arşivine kaydedilir. Ekranına gelmeyen tweet için bir şey sorulmaz. X hangi tweet'lere baktığını görebilir. Ayarlar'dan kapatabilirsin.
 
 ## Tarifler ve istatistikler
 
