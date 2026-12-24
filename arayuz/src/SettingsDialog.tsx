@@ -80,9 +80,9 @@ function Body() {
               <SelectTrigger id="autoDays" className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent align="end"><SelectItem value="1">Her gün</SelectItem><SelectItem value="3">3 günde bir</SelectItem><SelectItem value="7">Haftada bir</SelectItem><SelectItem value="0">Kapalı</SelectItem></SelectContent>
             </Select>} />
-        <Line id="fillOn" title="Eski tweet’leri tamamla" text="X arşiv dosyasından gelen beğenilerin eksik resimlerini ve hesap adlarını X’ten alır. X’e yalnızca tweet numaraları gider, hesabın gitmez. Silinmiş tweet’ler tamamlanamaz."
+        <Line id="fillOn" title="Eski tweet’leri tamamla" text="X arşiv dosyasından gelen beğenilerin kime ait olduğunu X’ten öğrenir, kategoriler de buna göre düzelir. X’e yalnızca tweet numaraları gider, hesabın gitmez. Resimleri X artık bu yolla vermiyor."
           control={<Switch id="fillOn" checked={!!s.fillOn} onCheckedChange={turnFill} />}>
-          {s.fillOn && <p id="fillState" className="mt-2 text-sm font-medium">{fill.on && fill.left > 0 ? fillText(fill) : fill.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Eksik tweet kalmadı."}</p>}
+          {s.fillOn && <p id="fillState" className="mt-2 text-sm font-medium">{fill.on && fill.left > 0 ? fillText(fill) : fill.error === "izin" ? "Devam etmek için izin gerekiyor: bu anahtarı kapatıp yeniden aç." : fill.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Eksik tweet kalmadı."}</p>}
         </Line>
         <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın."
           control={<Switch id="watchOn" checked={!!s.watchOn} onCheckedChange={turnWatch} />}>

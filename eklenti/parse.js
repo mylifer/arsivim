@@ -69,6 +69,13 @@ const Parse = (() => {
     const pics = list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video = list.map(m => bestVideo(m.video_info?.variants)).find(Boolean);
     return { ...(pics.length > 1 && { media: pics }), ...(video && { video }) };
   }
+  // X'in resmî gömme hizmetinin (oEmbed) yanıtı.
+  function xCard(j) {
+    const author = String(j?.author_url || "").match(/^https:\/\/(?:twitter|x)\.com\/(\w+)\/?$/)?.[1];
+    if (!author) return { state: "unknown" };
+    const text = new DOMParser().parseFromString(j.html || "", "text/html").querySelector("p")?.textContent.trim() || "";
+    return { state: "ok", author, name: j.author_name || "", pic: text.match(/pic\.(?:twitter|x)\.com\/\w+/)?.[0] || "", text: text.replace(/\s*pic\.(?:twitter|x)\.com\/\w+/g, "") };
+  }
   // X arşivinde görünmeyen tweet'in yazısı yerine konan uyarı. Uyarıysa { why, author }, değilse null.
   function xNote(text) {
     if (!/\{learnmore\}\s*$/.test(text || "")) return null;
@@ -233,5 +240,5 @@ const Parse = (() => {
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xThread, xEmbed, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
+  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
 })();

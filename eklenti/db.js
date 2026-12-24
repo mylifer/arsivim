@@ -27,7 +27,7 @@ const DB = (() => {
       it.text = inc.text;
       if (inc.rich) it.rich = true;
     }
-    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail", "desc", "media", "video", "chain", "thread", "picText", "picRead", "filled"]) if (!it[k] && inc[k]) it[k] = inc[k];
+    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail", "desc", "media", "video", "chain", "thread", "picText", "picRead", "filled", "pic"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["fav", "later", "note", "place"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["lists", "tags", "cols"]) if (inc[k]) it[k] = [...new Set([...(it[k] || []), ...inc[k]])];
     return it;

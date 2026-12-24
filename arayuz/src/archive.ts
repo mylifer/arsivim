@@ -8,7 +8,7 @@ export type Platform = "instagram" | "youtube" | "x" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; filled?: number; gone?: number; checked?: number; place?: string; manualCat?: string
+  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
@@ -472,7 +472,7 @@ async function applyLive(live: Live[]) {
 }
 const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
 const askFill = async () => set({ fill: await browser.runtime.sendMessage({ type: "fill?" }) })
-export const FILL_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://pbs.twimg.com/*"]
+export const FILL_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*"]
 /** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
 export async function turnFill(on: boolean) {
   if (on && !(await browser.permissions.request({ origins: FILL_HOSTS }))) return void toast("İzin verilmediği için eski tweet’ler tamamlanmayacak.")
@@ -481,8 +481,8 @@ export async function turnFill(on: boolean) {
 }
 export function fillText(f: Fill) {
   if (f.until > Date.now()) return `X ara verdirdi, ${new Date(f.until).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })} gibi kendiliğinden devam edecek. ${num(f.left)} tweet kaldı.`
-  const mins = (f.left * 1.3) / 60
-  return `Eski tweet’ler tamamlanıyor: ${num(f.left)} tweet kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
+  const mins = (f.left * 1.4) / 60
+  return `Eski tweet’lerin hesapları alınıyor: ${num(f.left)} tweet kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
 }
 export const checkUpdate = async () => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion" }) })
 export function start() {
