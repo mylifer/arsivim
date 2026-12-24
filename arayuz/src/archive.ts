@@ -2,13 +2,14 @@
 import { useSyncExternalStore } from "react"
 import { toast } from "sonner"
 import { recipeOf } from "./recipe"
-import { findPlace, label, loadAtlas, path, type Atlas, type Place } from "./places"
+import { findPlace, label, loadAtlas, path, placeById, point, readPoint, wide, type Atlas, type Place } from "./places"
+import { askFor, pickFound, shows, type Ask } from "./spots"
 
 export type Platform = "instagram" | "youtube" | "x" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; manualCat?: string
+  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
@@ -18,20 +19,20 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean
 }
-export type Fill = { on: boolean; left: number; until: number; error: string }
+export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
-export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" } | { kind: "cat" | "col" | "place"; id: string }
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
 export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone"
 
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; spot: Fill
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
@@ -45,7 +46,7 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" },
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
@@ -173,6 +174,14 @@ export async function setCat(list: Item[], cat: string) {
     action: { label: "Evet, taşı", onClick: () => saveSettings({ authorRules: { ...state.settings.authorRules, [key]: cat } }) },
   })
 }
+/** Hesabın bütün gönderileri tek kategoriye bağlanır; boşsa kural kalkar. Elle seçilmiş gönderilere dokunulmaz. */
+export async function setAccount(key: string, name: string, cat: string) {
+  const { [key]: old, ...rest } = state.settings.authorRules
+  await saveSettings({ authorRules: cat ? { ...rest, [key]: cat } : rest })
+  toast(cat ? `${name} artık hep “${catName(cat)}” kategorisinde.` : `${name} için kural kaldırıldı.`, {
+    duration: 8000, action: { label: "Geri al", onClick: () => { const { [key]: _, ...now } = state.settings.authorRules; saveSettings({ authorRules: old ? { ...now, [key]: old } : now }) } },
+  })
+}
 export async function remove(ids: string[]) {
   await DB.patch(ids, { hidden: true })
   set({ picked: new Set(), open: null })
@@ -205,6 +214,7 @@ export function inNav(i: Item, n: Nav) {
     case "cat": return i.cat === n.id
     case "place": return path(state.where.get(i.id)).some(p => p.id === n.id)
     case "col": return !!i.cols?.includes(n.id)
+    case "acc": return Cat.authorKey(i) === n.id
     default: return true
   }
 }
@@ -233,7 +243,9 @@ export function navName(n: Nav) {
     case "twice": return "Tekrarlar"
     case "stats": return "İstatistikler"
     case "map": return "Harita"
-    case "place": return state.atlas?.places.has(n.id) ? label(state.atlas.places.get(n.id)!) : "Harita"
+    case "people": return "Hesaplar"
+    case "acc": { const i = state.items.find(i => Cat.authorKey(i) === n.id); return i ? i.authorName || who(i) : "Hesap" }
+    case "place": { const p = placeById(n.id, state.atlas); return p ? label(p) : "Harita" }
     case "cat": return catName(n.id)
     case "col": return colName(n.id)
     default: return "Tüm gönderiler"
@@ -300,7 +312,8 @@ export function sorted(list: Item[], sort: string) {
 }
 
 /* ---------- Yerler ---------- */
-const spots = new Map<string, { sig: string; p: Place | null }>()
+const spots = new Map<string, { sig: string; p: Place | null; ask: Ask | null }>()
+let got: Record<string, any[]> | null = null, wanted = ""
 let locating: Promise<void> | null = null, again = false
 /** Haritayı yükler ve her gönderinin yerini bulur. İlk harita ya da gönderi açılışında, parça parça çalışır. */
 export function locate() {
@@ -309,27 +322,86 @@ export function locate() {
     const atlas = state.atlas || (await loadAtlas())
     do {
       again = false
-      const items = state.items, where = new Map<string, Place>()
+      got ||= (await DB.get("meta", "spotGot")) || {}
+      const items = state.items, where = new Map<string, Place>(), asks = new Map<string, Ask>(), found = new Map<string, Place | null>(), home = atlas.places.get("TR/İstanbul")
+      // Aynı yer birçok gönderide geçer: yanıt bir kez değerlendirilir.
+      const exact = (a: Ask) => {
+        const key = a.q[0] + "|" + (a.near?.id || "")
+        if (!found.has(key)) {
+          let p: Place | null = null
+          for (const q of a.q) { const f = got![q]?.length ? pickFound(a, got![q], home) : null; if (f) { p = point(atlas, f.lon, f.lat, f.name, f.up, f.cc); break } }
+          found.set(key, p)
+        }
+        return found.get(key)!
+      }
       for (let n = 0, t = performance.now(); n < items.length; n++) {
-        const i = items[n], sig = `${i.text.length}|${i.place || ""}`
+        const i = items[n], sig = `${i.text.length}|${i.place || ""}|${i.geo || ""}|${i.picText?.length || 0}`
         let k = spots.get(i.id)
-        if (k?.sig !== sig) spots.set(i.id, (k = { sig, p: i.place ? atlas.places.get(i.place) || null : findPlace(i.text, atlas) }))
-        if (k.p) where.set(i.id, k.p)
+        if (k?.sig !== sig) spots.set(i.id, (k = { sig, ...placeOf(i, atlas) }))
+        const p = (k.ask && exact(k.ask)) || k.p
+        if (p) where.set(i.id, p)
+        if (k.ask) asks.set(k.ask.q[0], k.ask)
         if (performance.now() - t > 24) { await new Promise(ok => setTimeout(ok)); t = performance.now() }
       }
       set({ atlas, where })
+      if (state.settings.mapOn) {
+        const rank = { adres: 0, sokak: 1, yapi: 2 }, list = [...asks.values()].sort((a, b) => rank[a.kind] - rank[b.kind]).map(a => a.q), key = hash(JSON.stringify(list))
+        if (key !== wanted) { browser.runtime.sendMessage({ type: "wantSpots", list, now: !wanted }).catch(() => {}); wanted = key }
+      }
     } while (again)
   })()
   locating = run.finally(() => { locating = null })
   return locating
 }
+/** Yazıdan ve etiketten bilinen yer; tam adresse ayrıca sorulacak yazı. */
+function placeOf(i: Item, atlas: Atlas): { p: Place | null; ask: Ask | null } {
+  if (i.place) return { p: i.place[0] === "@" ? readPoint(i.place, atlas) : atlas.places.get(i.place) || null, ask: null }
+  // Instagram'da paylaşanın eklediği yer. "İstanbul" gibi geniş etiketler şehrin kendisi sayılır.
+  if (i.geo) {
+    const [lon, lat, name] = i.geo, same = name && atlas.names.get(Cat.norm(name.split(",")[0]).trim())?.[0]
+    return { p: same || point(atlas, lon, lat, name || "Etiketlenen yer"), ask: null }
+  }
+  let p = findPlace(i.text, atlas)
+  const ask = askFor(i, atlas, p) || (i.picText ? askFor(i, atlas, p, i.picText) : null)
+  // Yer yalnızca anılıyorsa (maç, dava, kurum haberi) işaretlenmez.
+  if (p && !/📍/u.test(i.text) && !shows(i.text)) p = null
+  return { p, ask }
+}
+const MAP_HOSTS = ["https://nominatim.openstreetmap.org/*", "https://tiles.openfreemap.org/*"]
+// Yazıdan alınan adres dışarı gittiği için Firefox'un veri izni de istenir.
+export const askMap = (hosts = MAP_HOSTS) => browser.permissions.request({ origins: hosts, data_collection: ["websiteContent"] } as any)
+/** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
+export async function turnMap(on: boolean) {
+  if (on && !(await askMap())) return void toast("İzin verilmediği için sokaklar gösterilmeyecek.")
+  wanted = ""
+  await saveSettings({ mapOn: on })
+  await locate()
+}
+/** Elle yazılan adresin karşılıkları */
+export async function searchSpot(q: string): Promise<Place[] | string> {
+  const r = await browser.runtime.sendMessage({ type: "askSpot", q })
+  if (!Array.isArray(r)) return "Adres hizmeti şu an yanıt vermiyor. Biraz sonra yeniden dene."
+  const out = new Map<string, Place>()
+  for (const f of r) {
+    const a = f.address || {}, road = a.road || a.pedestrian || "", name = a.house_number && road && !f.name ? `${road} ${a.house_number}` : f.name || road
+    if (!name) continue
+    const p = point(state.atlas!, f.lon, f.lat, name, [a.neighbourhood, a.quarter, a.suburb, a.city_district, a.town, a.city, a.county, a.province, a.state].filter(Boolean), (a.country_code || "").toUpperCase())
+    if (![...out.values()].some(o => label(o) === label(p))) out.set(p.id, p)
+  }
+  return [...out.values()]
+}
+export { wide }
 export async function setPlace(i: Item, id: string) { await patch([i.id], { place: id }); await locate() }
 
 /* ---------- Gönderi bilgileri ---------- */
 export const hasPic = (i: Item, pics: Set<string>) => (!!i.thumb && i.platform !== "instagram") || ((!!i.thumb || i.platform === "web") && pics.has(i.id))
 export const who = (i: Item) => (i.platform === "youtube" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
+// t.co kısaltmaları bir şey anlatmaz; öteki bağlantıların yalnızca sitesi yazılır.
+const tidyLinks = (s: string) => s.replace(/\s*https?:\/\/t\.co\/\w+/g, "").replace(/https?:\/\/(?:www\.)?([^\s/?#]+)[^\s]*/g, "$1").trim()
 export function body(i: Item) {
-  return i.text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")
+  const text = i.text.includes("http") ? tidyLinks(i.text) : i.text
+  if (!text && i.text) return i.pic ? "Yalnızca resim paylaşmış" : "Yalnızca resim ya da bağlantı paylaşmış"
+  return text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")
 }
 export const title = (i: Item) => body(i).split("\n").map(l => l.trim()).find(Boolean) || body(i)
 // Her kategorinin listedeki yerine göre sabit bir rengi olur (komşular birbirinden uzak tonlar alır).
@@ -471,6 +543,7 @@ async function applyLive(live: Live[]) {
   set({ live, scans, settings: { ...state.settings, playlists: saved?.playlists || state.settings.playlists } })
 }
 const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
+const askSpots = async () => set({ spot: await browser.runtime.sendMessage({ type: "spot?" }) })
 const askFill = async () => set({ fill: await browser.runtime.sendMessage({ type: "fill?" }) })
 export const FILL_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*"]
 /** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
@@ -492,12 +565,14 @@ export function start() {
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })
+    if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
     askFill()
+    askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })

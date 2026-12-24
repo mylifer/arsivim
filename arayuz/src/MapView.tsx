@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
-import { locate, num, set, title, useArchive, type Item } from "./archive"
+import { locate, now, num, set, title, turnMap, useArchive, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
-import { label, lines, path, shapes, type Atlas, type Place } from "./places"
+import { label, lines, path, shapes, wide, type Atlas, type Place } from "./places"
+import { Streets } from "./Streets"
 import { go } from "./shared"
 
 /* Çevrimdışı harita: kendi çizdiğimiz kıyılar, sınırlar ve adlar. Konumlar 0-1 arası Mercator düzleminde tutulur. */
@@ -20,7 +22,7 @@ const fit = ([a, b, c, d]: readonly number[], w: number, h: number): View => ({
 })
 let kept: View | null = null, asked: Place | null = null
 export const focusPlace = (p: Place) => { asked = p }
-const near = (p: Place) => ({ ulke: 4.5, il: 8, sehir: 9, ilce: 11, semt: 13.5 })[p.level]
+const near = (p: Place) => ({ ulke: 4.5, il: 8, sehir: 9, ilce: 11, semt: 13.5, nokta: now().settings.mapOn ? 17 : 14.5 })[p.level]
 
 /* Çizgiler bir kez hazırlanır. Yakınlaşınca titremesin diye her katman kendi köşesine göre yazılır. */
 type Layer = { ox: number; oy: number; land?: Path2D; soft?: Path2D; hard?: Path2D }
@@ -69,6 +71,9 @@ export function MapView({ items }: { items: Item[] }) {
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<View | null>(kept)
   const [sel, setSel] = useState<Place | null>(null)
+  // Sokaklar açıksa yakından gerçek sokak haritası görünür ve daha çok yaklaşılır.
+  const on = !!s.settings.mapOn, [streets, setStreets] = useState<boolean | null>(null), max = on ? 19 : MAX
+  const [cities, setCities] = useState(localStorage.mapCities === "1"), rough = (i: Item, p: Place) => !i.place && wide(p)
   // Üstteki bildirimler açılıp kapansa da harita ekrana tam sığar.
   const root = useRef<HTMLDivElement>(null), [tall, setTall] = useState(500)
   useLayoutEffect(() => {
@@ -85,13 +90,14 @@ export function MapView({ items }: { items: Item[] }) {
     const m = new Map<string, Spot>()
     for (const i of items) {
       const p = where.get(i.id)
-      if (!p) continue
+      if (!p || (!cities && rough(i, p))) continue
       const k = m.get(p.id)
       if (k) k.items.push(i)
       else m.set(p.id, { p, items: [i], x: mx(p.x), y: my(p.y) })
     }
     return [...m.values()].sort((a, b) => b.items.length - a.items.length)
-  }, [items, where])
+  }, [items, where, cities])
+  const roughs = useMemo(() => items.reduce((a, i) => { const p = where.get(i.id); return a + (p && rough(i, p) ? 1 : 0) }, 0), [items, where])
   const placed = useMemo(() => spots.reduce((a, k) => a + k.items.length, 0), [spots])
 
   useLayoutEffect(() => {
@@ -107,10 +113,10 @@ export function MapView({ items }: { items: Item[] }) {
   }, [size])
   useEffect(() => { if (view) kept = view }, [view])
 
-  const move = (v: View): View => ({ x: Math.max(0, Math.min(1, v.x)), y: Math.max(0.05, Math.min(0.95, v.y)), z: Math.max(MIN, Math.min(MAX, v.z)) })
+  const move = (v: View): View => ({ x: Math.max(0, Math.min(1, v.x)), y: Math.max(0.05, Math.min(0.95, v.y)), z: Math.max(MIN, Math.min(max, v.z)) })
   const zoom = (d: number, px = size.w / 2, py = size.h / 2) => setView(v => {
     if (!v) return v
-    const z = Math.max(MIN, Math.min(MAX, v.z + d)), a = scale(v.z), b = scale(z), dx = px - size.w / 2, dy = py - size.h / 2
+    const z = Math.max(MIN, Math.min(max, v.z + d)), a = scale(v.z), b = scale(z), dx = px - size.w / 2, dy = py - size.h / 2
     return move({ x: v.x + dx / a - dx / b, y: v.y + dy / a - dy / b, z })
   })
   // Sayfa kaymasın diye tekerlek dinleyicisi elle bağlanır.
@@ -177,11 +183,12 @@ export function MapView({ items }: { items: Item[] }) {
 
   function open(c: Cluster) {
     const xs = c.spots.map(q => q.p.x), ys = c.spots.map(q => q.p.y)
-    if (c.spots.length === 1 || view!.z > MAX - 0.2) return setSel(c.spots[0].p)
+    if (c.spots.length === 1 || view!.z > max - 0.2) return setSel(c.spots[0].p)
     const v = fit([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], size.w * 0.7, size.h * 0.7)
-    setView(move({ ...v, z: Math.max(view!.z + 1, Math.min(v.z, 14.5)) }))
+    setView(move({ ...v, z: Math.max(view!.z + 1, Math.min(v.z, on ? 17.5 : 14.5)) }))
   }
   const show = (p: Place) => { setSel(p); setView(v => ({ x: mx(p.x), y: my(p.y), z: Math.max(v!.z, near(p)) })) }
+  const deep = on && !!view && view.z >= 11.5
   const chosen = useMemo(() => (sel ? spots.filter(q => path(q.p).includes(sel)).flatMap(q => q.items) : []), [sel, spots])
   if (!atlas) return <p className="py-24 text-center text-muted-foreground">Gönderilerin yerleri bulunuyor…</p>
   return (
@@ -201,11 +208,12 @@ export function MapView({ items }: { items: Item[] }) {
             e.preventDefault()
           }}>
           <canvas ref={canvas} className="size-full" aria-hidden />
+          {on && view && <Streets lon={view.x * 360 - 180} lat={(Math.atan(Math.sinh(Math.PI * (1 - 2 * view.y))) * 180) / Math.PI} zoom={view.z - 1} shown={deep} onState={setStreets} />}
           {clusters.map(c => {
-            const top = c.spots[0], on = !!sel && c.spots.some(q => path(q.p).includes(sel)), d = Math.min(50, 30 + Math.log2(c.n) * 3)
+            const top = c.spots[0], lit = !!sel && c.spots.some(q => path(q.p).includes(sel)), d = Math.min(50, 30 + Math.log2(c.n) * 3)
             return (
               <button key={top.p.id} type="button" onClick={() => open(c)} title={c.spots.length > 1 ? c.spots.slice(0, 6).map(q => q.p.name).join(", ") + (c.spots.length > 6 ? "…" : "") : label(top.p)} aria-label={`${top.p.name}${c.spots.length > 1 ? " ve çevresi" : ""}: ${num(c.n)} gönderi`}
-                className={cn("absolute top-0 left-0 grid place-items-center rounded-full border-2 border-background bg-bar text-[13px] font-semibold text-white tabular-nums shadow-md outline-none hover:z-10 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring dark:text-[#120f0e]", on && "z-10 ring-3 ring-foreground")}
+                className={cn("absolute top-0 left-0 grid place-items-center rounded-full border-2 border-background bg-bar text-[13px] font-semibold text-white tabular-nums shadow-md outline-none hover:z-10 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring dark:text-[#120f0e]", lit && "z-10 ring-3 ring-foreground")}
                 style={{ width: d, height: d, transform: `translate(${c.x - d / 2}px, ${c.y - d / 2}px)` }}>{num(c.n)}</button>
             )
           })}
@@ -215,7 +223,8 @@ export function MapView({ items }: { items: Item[] }) {
           <Button size="icon-sm" variant="secondary" className="bg-background shadow-sm hover:bg-accent" aria-label="Yaklaş" onClick={() => zoom(1)}><Plus /></Button>
           <Button size="icon-sm" variant="secondary" className="bg-background shadow-sm hover:bg-accent" aria-label="Uzaklaş" onClick={() => zoom(-1)}><Minus /></Button>
         </div>
-        <p className="absolute right-0 bottom-0 rounded-tl-md bg-background/85 px-2 py-0.5 text-[11px] text-muted-foreground">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> katkıcıları, Natural Earth, <a href="https://www.geonames.org" target="_blank" rel="noreferrer" className="underline">GeoNames</a></p>
+        {deep && streets === false && <p role="status" className="absolute inset-x-3 bottom-8 mx-auto w-fit rounded-md bg-background px-3 py-1.5 text-sm shadow-sm">Sokak haritası şu an açılmıyor. İğneler yine doğru yerinde.</p>}
+        <p className="absolute right-0 bottom-0 rounded-tl-md bg-background/85 px-2 py-0.5 text-[11px] text-muted-foreground">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> katkıcıları, {deep && streets ? <><a href="https://openfreemap.org" target="_blank" rel="noreferrer" className="underline">OpenFreeMap</a>, <a href="https://www.openmaptiles.org" target="_blank" rel="noreferrer" className="underline">OpenMapTiles</a></> : <>Natural Earth, <a href="https://www.geonames.org" target="_blank" rel="noreferrer" className="underline">GeoNames</a></>}</p>
       </div>
       <aside aria-label="Yerler" className="flex min-h-0 flex-col">
         {sel ? (
@@ -232,7 +241,22 @@ export function MapView({ items }: { items: Item[] }) {
         ) : (
           <>
             <h3 className="font-semibold">Haritada görünen yerler</h3>
-            <p className="pb-2 text-sm text-muted-foreground">{num(items.length)} gönderinin {num(placed)} tanesinin yeri yazısından bulundu. Yanlış olanı gönderinin içinden düzeltebilirsin.</p>
+            <p className="pb-2 text-sm text-muted-foreground">{num(placed)} gönderinin yeri belli. Yanlış olanı gönderinin içinden düzeltebilirsin.</p>
+            <div id="mapOn" className="mb-3 rounded-lg border p-3 text-sm">
+              {on ? (
+                <div className="flex items-start gap-3">
+                  <p role="status" className="min-w-0 flex-1 text-muted-foreground">{s.spot.error === "kapali" ? "Adres hizmeti şu an isteklerimizi kabul etmiyor. Bulunan yerler duruyor, yenileri aranmıyor." : s.spot.until > Date.now() ? `Adres hizmeti ara verdirdi, ${new Date(s.spot.until).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })} gibi sürecek. ${num(s.spot.left)} yer kaldı.` : s.spot.on && s.spot.left ? `Tam yerler aranıyor: ${num(s.spot.left)} yer kaldı, yaklaşık ${Math.max(1, Math.round(s.spot.left * (s.spot.pace || 1600) / 60000))} dakika.` : "Sokaklar açık. Adresi bulunan gönderiler tam yerinde durur."}</p>
+                  <Button size="xs" variant="ghost" onClick={() => turnMap(false)}>Kapat</Button>
+                </div>
+              ) : (
+                <>
+                  <p className="font-medium">Sokağına kadar göster</p>
+                  <p className="mt-0.5 mb-2.5 text-muted-foreground">Yazılarda geçen sokak, yapı ve adresler bütün dünyada tam yerine konur. Bunun için yalnızca adres yazısı (“Rumeli Caddesi, İstanbul” gibi) OpenStreetMap’e sorulur, sokak haritası OpenFreeMap’ten indirilir. Adres hizmeti ücretsizdir ve yalnızca <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noreferrer" className="underline underline-offset-4">az ve kişisel kullanıma</a> açıktır.</p>
+                  <Button size="sm" onClick={() => turnMap(true)}>Sokakları aç</Button>
+                </>
+              )}
+              {roughs > 0 && <label className="mt-3 flex items-center gap-2.5 border-t pt-3"><Switch checked={cities} onCheckedChange={c => { localStorage.mapCities = c ? "1" : "0"; setCities(c) }} /><span>Yalnızca şehri ya da ülkesi belli olanlar <span className="text-muted-foreground tabular-nums">{num(roughs)}</span></span></label>}
+            </div>
             <ul className="min-h-0 flex-1 overflow-y-auto">
               {inView.slice(0, 150).map(q => <li key={q.p.id}><button type="button" onClick={() => show(q.p)} className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60"><span className="min-w-0 flex-1 truncate"><span className="font-medium">{q.p.name}</span> <span className="text-muted-foreground">{q.p.level === "il" ? "geneli" : label(q.p).split(", ").slice(1).join(", ")}</span></span><span className="text-muted-foreground tabular-nums">{num(q.items.length)}</span></button></li>)}
               {!inView.length && <li className="py-2 text-sm text-muted-foreground">Bu alanda gönderi yok. Haritayı kaydır ya da uzaklaş.</li>}

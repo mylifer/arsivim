@@ -1,14 +1,14 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "description": "Instagram, YouTube ve X'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
       "id": "arsivim-kisisel@arsivim.local",
       "strict_min_version": "142.0",
       "update_url": "https://github.com/mylifer/arsivim/releases/latest/download/updates.json",
-      "data_collection_permissions": { "required": ["none"] }
+      "data_collection_permissions": { "required": ["none"], "optional": ["websiteContent"] }
     }
   },
   "icons": { "48": "icon.svg", "96": "icon.svg" },
@@ -27,6 +27,8 @@
   ],
   "optional_permissions": [
     "downloads",
+    "https://nominatim.openstreetmap.org/*",
+    "https://tiles.openfreemap.org/*",
     "https://api.x.com/*",
     "https://publish.twitter.com/*",
     "https://publish.x.com/*",
@@ -36,7 +38,7 @@
     "https://video.twimg.com/*"
   ],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
-  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "add.js", "reader.js"] },
+  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "finder.js", "add.js", "reader.js"] },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*", "https://x.com/*", "https://www.youtube.com/*"],

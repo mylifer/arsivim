@@ -146,7 +146,7 @@ const Cell = memo(function Cell({ item: i, h, caption, open, picked, picking, on
         <span className="relative block overflow-hidden rounded-[10px]" style={{ height: h }}>
           <Pic item={i} />
           <VideoMark item={i} />
-          <span className="absolute bottom-2 left-2 flex gap-1.5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.7)]">
+          <span className={cn("absolute flex gap-1.5", hasPic(i, now().pics) ? "bottom-2 left-2 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.7)]" : "right-2.5 bottom-2 text-muted-foreground [&_svg]:size-4")}>
             {i.fav && <Heart className="size-5 fill-current" aria-label="Favori" />}
             {i.later && <Clock className="size-5" aria-label="Sonra bak" />}
             {!!i.gone && <CloudOff className="size-5" aria-label="Silinmiş ya da gizlenmiş" />}
@@ -155,7 +155,7 @@ const Cell = memo(function Cell({ item: i, h, caption, open, picked, picking, on
         </span>
         {caption && (
           <span className="mt-2 block">
-            <span className="line-clamp-1 font-medium [overflow-wrap:anywhere]">{hasPic(i, now().pics) ? title(i) : who(i)}</span>
+            <span className="line-clamp-1 font-medium [overflow-wrap:anywhere]">{hasPic(i, now().pics) ? title(i) : catName(i.cat)}</span>
             <span className="block truncate text-[13px] text-muted-foreground">{PLATFORMS[i.platform]}</span>
           </span>
         )}

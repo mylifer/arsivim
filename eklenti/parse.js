@@ -39,6 +39,8 @@ const Parse = (() => {
       author: m.user?.username || "", authorName: m.user?.full_name || "",
       date: m.taken_at ? m.taken_at * 1000 : 0, thumb: img?.url || "",
       kind: m.media_type === 2 ? "video" : m.media_type === 8 ? "album" : "photo",
+      // Paylaşanın eklediği yer etiketi: [boylam, enlem, ad]
+      ...(Number.isFinite(m.location?.lat) && Number.isFinite(m.location?.lng) && { geo: [m.location.lng, m.location.lat, m.location.name || ""] }),
     });
   }
   const isIgMedia = o => typeof o.code === "string" && (o.pk || o.id) && o.user && (o.image_versions2 || o.carousel_media);

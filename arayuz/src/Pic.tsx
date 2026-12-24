@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react"
 import { Play } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { body, hasPic, hue, now, type Item } from "./archive"
+import { body, hasPic, hue, now, who, type Item } from "./archive"
 
 // Instagram resimleri veritabanında durur. Adresleri saklanır ki kaydırırken titremesin.
 const urls = new Map<string, string>()
@@ -38,11 +38,29 @@ export const Pic = memo(function Pic({ item, large = false, plain = false, class
   if (ok && !bad) return <img src={src || undefined} alt="" draggable={false} onError={() => { if (src) fallBack() }} className={cn("block size-full bg-muted object-cover", !src && "opacity-0", className)} />
   if (plain) return <span className={cn("tile block size-full", className)} style={{ "--h": hue(item.cat || item.maybe) } as React.CSSProperties} />
   return (
-    <span className={cn("tile flex size-full items-start overflow-hidden p-3 text-left text-[13px] leading-snug font-medium", large && "p-5 text-base", className)} style={{ "--h": hue(item.cat || item.maybe) } as React.CSSProperties}>
-      <span className={cn("line-clamp-6 min-w-0 [overflow-wrap:anywhere]", large && "line-clamp-[9]")}>{body(item)}</span>
-    </span>
+    <TextCard item={item} large={large} className={className} />
   )
 })
+
+const dates = new Intl.DateTimeFormat("tr", { day: "numeric", month: "short", year: "numeric" })
+/** Hesabın baş harfi; rengi hesaba göre sabittir. */
+export function Initial({ name, className }: { name: string; className?: string }) {
+  let h = 0
+  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 360
+  const letter = [...name.replace(/[^\p{L}\p{N}]/gu, "")][0] || "?"
+  return <span aria-hidden className={cn("tile grid shrink-0 place-items-center rounded-full font-semibold", className)} style={{ "--h": h } as React.CSSProperties}>{letter.toLocaleUpperCase("tr")}</span>
+}
+/** Resmi olmayan gönderi: yazan, yazı, tarih. */
+function TextCard({ item: i, large, className }: { item: Item; large: boolean; className?: string }) {
+  const text = body(i).replace(/\s+/g, " "), name = i.authorName || i.author
+  return (
+    <span data-card className={cn("@container flex size-full flex-col gap-1.5 overflow-hidden rounded-[inherit] border bg-card p-3 text-left text-card-foreground", large && "gap-3 p-6", className)}>
+      {name && <span className="flex min-w-0 items-center gap-1.5"><Initial name={name} className={large ? "size-9 text-base" : "size-5.5 text-[11px]"} /><span className={cn("truncate font-semibold", large ? "text-base" : "text-[13px]")} title={who(i)}>{name}</span></span>}
+      <span className="min-h-0 flex-1 overflow-hidden"><span className={cn("[overflow-wrap:anywhere]", !i.text && "text-muted-foreground", large ? "line-clamp-[8] text-xl leading-snug" : text.length < 55 ? "line-clamp-4 text-[15px] leading-snug font-medium" : "line-clamp-5 text-[13px] leading-[1.35]")}>{text}</span></span>
+      <span className={cn("truncate text-muted-foreground", large ? "text-sm" : "text-xs")}>{i.date ? dates.format(i.date) : "Tarihi bilinmiyor"}</span>
+    </span>
+  )
+}
 
 export const VideoMark = ({ item }: { item: Item }) =>
   item.kind === "video" || item.platform === "youtube" ? (

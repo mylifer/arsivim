@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
-import { body, hasPic, memories, now, navName, num, PLATFORMS, sameNav, set, sorted, surprise, title, who, useArchive, type Item, type Memory, type Nav } from "./archive"
+import { body, catName, hasPic, memories, now, navName, num, PLATFORMS, sameNav, set, sorted, surprise, title, who, useArchive, type Item, type Memory, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Grid } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
 import { Pic, VideoMark } from "./Pic"
 import { MapView } from "./MapView"
+import { People } from "./People"
 import { Stats } from "./Stats"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
 
@@ -45,13 +46,14 @@ export function Sinema() {
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
   return (
     <div id="scroll" ref={scroller} className="relative h-full overflow-y-auto">
-      <header className={cn("z-30 flex flex-wrap items-center gap-x-5 gap-y-2 py-4", PAD, home && s.items.length ? "absolute inset-x-0 top-0" : "sticky top-0 bg-background/95 backdrop-blur")}>
+      <header className={cn("z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4", PAD, home && s.items.length ? "absolute inset-x-0 top-0" : "sticky top-0 bg-background/95 backdrop-blur")}>
         <h1 className="mr-2 text-2xl font-bold tracking-[-.03em]">Arşivim</h1>
         <Link to={{ kind: "home" }}>Ana sayfa</Link>
         <DropdownMenu>
-          <DropdownMenuTrigger className={cn("flex min-h-10 items-center gap-1 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", ["cat", "col", "none", "unsure", "all", "recipes", "gone", "twice", "notes", "place"].includes(nav.kind) ? "text-foreground" : "text-[#d2cecb]")}>{["cat", "col", "none", "unsure", "recipes", "gone", "twice", "notes", "place"].includes(nav.kind) ? navName(nav) : "Kategoriler"}<ChevronDown className="size-4" /></DropdownMenuTrigger>
+          <DropdownMenuTrigger className={cn("flex min-h-10 items-center gap-1 rounded-sm font-semibold outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", ["cat", "col", "none", "unsure", "all", "recipes", "gone", "twice", "notes", "later", "place", "acc"].includes(nav.kind) ? "text-foreground" : "text-[#d2cecb]")}>{["cat", "col", "none", "unsure", "recipes", "gone", "twice", "notes", "later", "place", "acc"].includes(nav.kind) ? navName(nav) : "Kategoriler"}<ChevronDown className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[70vh] min-w-64">
             <Pick to={{ kind: "all" }} n={counts.all} />
+            <Pick to={{ kind: "later" }} n={counts.later} />
             <Pick to={{ kind: "notes" }} n={counts.notes} />
             <Pick to={{ kind: "unsure" }} n={counts.unsure} />
             {counts.recipes > 0 && <Pick to={{ kind: "recipes" }} n={counts.recipes} />}
@@ -64,11 +66,12 @@ export function Sinema() {
           </DropdownMenuContent>
         </DropdownMenu>
         <Link to={{ kind: "fav" }}>Favoriler</Link>
-        <Link to={{ kind: "later" }}>Sonra bak</Link>
+        <span className="contents max-[1500px]:hidden"><Link to={{ kind: "later" }}>Sonra bak</Link></span>
         <Link to={{ kind: "map" }}>Harita</Link>
+        <Link to={{ kind: "people" }}>Hesaplar</Link>
         <Link to={{ kind: "stats" }}>İstatistikler</Link>
         <span className="flex-1" />
-        <SearchBox className="w-44 rounded-full bg-[#1b1716d9] lg:w-56" placeholder="Ara" />
+        <SearchBox className="w-44 rounded-full bg-[#1b1716d9] min-[1500px]:w-56" placeholder="Ara" />
         <LookSwitch className="bg-[#2d2826e6]" />
         <Button size="lg" className="rounded-full" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
         <AppMenu />
@@ -86,7 +89,7 @@ export function Sinema() {
           <Notices className="mb-5" />
           <Heading shown={shown} className="mb-3" />
           <div className="mb-3 flex flex-wrap gap-2"><Filters /></div>
-          {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
+          {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
         </main>
       )}
       <Sheet open={!!open} onOpenChange={o => !o && set({ open: null })}>
@@ -153,7 +156,7 @@ function Shelf({ to, n, items }: { to: Nav; n: number; items: Item[] }) {
         {near && items.map(i => (
           <button key={i.id} type="button" onClick={() => set({ open: i.id })} className="w-[250px] flex-none rounded-[10px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
             <span className="relative block h-[156px] overflow-hidden rounded-[10px]"><Pic item={i} /><VideoMark item={i} /></span>
-            <span className="mt-2 block truncate font-medium">{hasPic(i, now().pics) ? title(i) : who(i)}</span>
+            <span className="mt-2 block truncate font-medium">{hasPic(i, now().pics) ? title(i) : catName(i.cat)}</span>
             <span className="block truncate text-[13px] text-muted-foreground">{PLATFORMS[i.platform]}</span>
           </button>
         ))}

@@ -3,7 +3,7 @@
 import { feature, mesh } from "topojson-client"
 import type { Item } from "./archive"
 
-export type Place = { id: string; name: string; level: "ulke" | "il" | "sehir" | "ilce" | "semt"; x: number; y: number; up?: Place; key: string; weak: boolean; pop?: number }
+export type Place = { id: string; name: string; level: "ulke" | "il" | "sehir" | "ilce" | "semt" | "nokta"; x: number; y: number; up?: Place; key: string; weak: boolean; pop?: number }
 export type Topo = { objects: Record<string, any>; bbox: number[] }
 export type Atlas = { places: Map<string, Place>; names: Map<string, Place[]>; starts: Set<string>; world: Topo; tr: Topo; ist: Topo }
 
@@ -108,6 +108,8 @@ function hits(text: string, atlas: Atlas): Hit[] {
   }
   return out
 }
+// Kişi adı olarak çok geçen yerler: ili de yazılmadıkça sayılmaz.
+const SURNAME = list("imamoğlu,çelebi,buldan,akpınar,menderes,atatürk,özal,erbakan,demirel,yavuz,yıldırım,kılıç,kaya,polat,gökçek,karaman,soylu,aydın,mardin,urfalı,tekin,güney,altan,sinan")
 /** Yazıda geçen en belirgin yer; emin olunamıyorsa boş. */
 export function findPlace(text: string, atlas: Atlas): Place | null {
   if (!text) return null
@@ -120,6 +122,7 @@ export function findPlace(text: string, atlas: Atlas): Place | null {
   for (const h of all) {
     let good = h.p.filter(p => {
       const up = backed(p)
+      if (SURNAME.has(p.key)) return up || h.addr
       if (p.level === "ulke") return h.addr || (h.loc && !p.weak)
       if (p.level === "sehir") return up ? h.addr || p.pop! > 100 : (h.addr && p.pop! > (p.weak ? 500 : 150)) || (p.pop! > 900 && (p.weak ? h.loc : !h.hash || p.pop! > 2000))
       if (p.pop === -1) return up && (!p.weak || h.addr) // resmî mahalle
@@ -133,7 +136,7 @@ export function findPlace(text: string, atlas: Atlas): Place | null {
     const s = score.get(good[0]) || { n: 0, hash: true }
     score.set(good[0], { n: s.n + h.score * (backed(good[0]) ? 1.2 : 1), hash: s.hash && h.hash })
   }
-  const DEEP = { ulke: 0, il: 1, sehir: 1, ilce: 2, semt: 3 }
+  const DEEP = { ulke: 0, il: 1, sehir: 1, ilce: 2, semt: 3, nokta: 4 }
   const list = [...score].map(([p, s]) => ({ p, own: s.n, n: s.n + path(p.up).reduce((a, u) => a + (score.get(u)?.n || 0) * 0.5, 0) }))
   if (!list.length) return null
   // Altında daha belirgin bir yer varsa üstü yarışmaz.
@@ -144,6 +147,33 @@ export function findPlace(text: string, atlas: Atlas): Place | null {
   const common = path(best.p.up).find(u => u.level !== "ulke" && rivals.every(r => r.p === u || path(r.p.up).includes(u)))
   return common || (rivals[0].own >= 5 && rivals[1].own < 5 ? best.p : null)
 }
+/* --- Tam noktalar: "@enlem,boylam|ad|üst yer" --- */
+const points = new Map<string, Place>()
+const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * Math.cos((a.y * Math.PI) / 180), a.y - b.y) * 111
+/** Koordinatı belli bir yer; üstü olarak haritadaki en dar yer bulunur (semt, ilçe, il, şehir ya da ülke). */
+export function point(atlas: Atlas, lon: number, lat: number, name: string, up: string[] = [], cc = ""): Place {
+  const id = `@${lat.toFixed(5)},${lon.toFixed(5)}|${name}`
+  const old = points.get(id)
+  if (old) return old
+  const at = { x: lon, y: lat }, reach: Record<string, number> = { semt: 6, ilce: 45, il: 200, sehir: 40, ulke: 0, nokta: 0 }
+  let over: Place | undefined
+  for (const u of up) {
+    const key = norm(u.replace(/\s+Mahallesi$/u, ""))
+    over = atlas.names.get(key)?.filter(p => p.key !== norm(name) && far(p, at) < reach[p.level]).sort((a, b) => far(a, at) - far(b, at))[0]
+    if (over) break
+  }
+  over ||= atlas.places.get(cc)
+  if (!over && !cc) { let best = 12; for (const p of atlas.places.values()) if (p.level === "semt" || p.level === "sehir") { const d = far(p, at); if (d < best) { best = d; over = p } } }
+  const it: Place = { id, name, key: norm(name), level: "nokta", x: lon, y: lat, up: over, weak: false }
+  points.set(id, it)
+  return it
+}
+export function readPoint(id: string, atlas: Atlas): Place | null {
+  const m = id.match(/^@(-?[\d.]+),(-?[\d.]+)\|([^|]*)(?:\|(.*))?$/)
+  return m ? point(atlas, +m[2], +m[1], m[3] || "Seçilen yer", m[4]?.split(", ") || []) : null
+}
+export const placeById = (id: string, atlas: Atlas | null) => atlas?.places.get(id) || points.get(id) || null
+export const wide = (p: Place) => p.level === "il" || p.level === "ulke" || p.level === "sehir"
 /** Adres satırı (varsa): harita uygulamasında aramak için. */
 export function addressOf(i: Item) {
   const l = i.text.split("\n").find(l => /(mah|cad|cd\.|sok|sk\.|blv|bulvar|no\s*:|street|ave)/iu.test(l) && ADDRESS.test(l) && /\d/.test(l) && l.length < 200)

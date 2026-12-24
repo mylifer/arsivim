@@ -357,6 +357,9 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "live") return live();
   // Yanıt bekleyen her istek burada karşılanır: ayrı dinleyicide olsa bu dinleyicinin boş yanıtı önce giderdi.
   if (m.type === "fill?") return fillState;
+  if (m.type === "spot?") return spotState;
+  if (m.type === "wantSpots") { wantSpots(m.list, m.now); return true; }
+  if (m.type === "askSpot") return askSpot(m.q).catch(e => ({ error: String(e.message || e) }));
   if (m.type === "saveVideo") return saveVideo(m.id);
   if (m.type === "takeThread") return takeThread(m.id);
   if (m.type === "keepMedia") return keepMedia();

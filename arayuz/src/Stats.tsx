@@ -35,7 +35,7 @@ export function Stats({ items }: { items: Item[] }) {
     <div id="stats" className="grid max-w-6xl gap-x-12 gap-y-10 pt-3 lg:grid-cols-2">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-2 lg:grid-cols-5">
         <Tile n={items.length} label="gönderi" onClick={() => go({ kind: "all" })} />
-        <Tile n={d.people.length} label="farklı hesap" />
+        <Tile n={d.people.length} label="farklı hesap" onClick={() => go({ kind: "people" })} />
         <Tile n={d.videos} label="video" />
         <Tile n={d.open} label="kategorisi belli olmayan" onClick={() => go({ kind: items.some(i => i.maybe) ? "unsure" : "none" })} />
         <Tile n={d.twins} label="aynı yazıyla tekrar eden" onClick={() => go({ kind: "twice" })} />
@@ -44,7 +44,7 @@ export function Stats({ items }: { items: Item[] }) {
       <Bars title="Kategoriler" rows={d.cats.map(([id, n]) => ({ key: id, label: catName(id), n, open: () => go({ kind: "cat", id }) }))} />
       <div className="grid content-start gap-10">
         <Bars title="Platformlar" rows={d.plats.map(([p, n]) => ({ key: p, label: PLATFORMS[p as Platform], n, open: () => { set({ platform: p as Platform }); go({ kind: "all" }) } }))} />
-        <Bars title="En çok sakladığın hesaplar" rows={d.people.slice(0, 12).map(([k, n]) => { const i = one.get(k)!; return { key: k, label: who(i), hint: PLATFORMS[i.platform], n, open: () => { set({ q: i.author, platform: i.platform }); go({ kind: "all" }) } } })} />
+        <Bars title="En çok sakladığın hesaplar" rows={d.people.slice(0, 12).map(([k, n]) => { const i = one.get(k)!; return { key: k, label: who(i), hint: PLATFORMS[i.platform], n, open: () => go({ kind: "acc", id: Cat.authorKey(i) }) } })} />
       </div>
     </div>
   )

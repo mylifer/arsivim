@@ -75,9 +75,15 @@ Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. "…" 
 
 ## Harita
 
-Yazısında bir yer geçen gönderiler "Harita"da durur. Bir semte basınca oradaki gönderiler açılır, arama ve süzgeçler haritada da çalışır. Yer yazıdan bilgisayarında bulunur, hiçbir siteye sorulmaz; harita da eklentinin içindedir. Yanlış yeri gönderinin içindeki kalemle düzeltebilirsin. "Google Haritalar'da ara" yalnızca sen basınca açılır.
+Yazısında bir yer geçen gönderiler "Harita"da durur. Bir semte basınca oradaki gönderiler açılır, arama ve süzgeçler haritada da çalışır. Yer yazıdan bilgisayarında bulunur. Maç, dava ya da kişi adı gibi yalnızca anılan yerler işaretlenmez; yalnızca şehri belli olanlar istersen açılır. Yanlış yeri gönderinin içindeki kalemle düzeltebilirsin. "Google Haritalar'da ara" yalnızca sen basınca açılır.
 
-Harita verisi: © OpenStreetMap katkıcıları (ODbL), Natural Earth, GeoNames (CC BY 4.0).
+**Sokakları aç** dersen yazılarda geçen sokak, yapı ve adresler bütün dünyada tam yerine konur ve yakından gerçek sokak haritası görünür. Bunun için yalnızca adres yazısı ("Rumeli Caddesi, İstanbul" gibi) OpenStreetMap'in adres hizmetine (Nominatim), çerezsiz ve yavaşça sorulur; baktığın bölgenin haritası OpenFreeMap'ten indirilir. Açmazsan hiçbir siteye bir şey sorulmaz ve eklentinin içindeki harita kullanılır. Gönderinin içinden adres yazarak ya da haritadan kopyaladığın konumu yapıştırarak yeri kendin de koyabilirsin. Fotoğrafın içindekiler tanınmaz.
+
+Harita verisi: © OpenStreetMap katkıcıları (ODbL), Natural Earth, GeoNames (CC BY 4.0), sokaklar için OpenFreeMap ve OpenMapTiles.
+
+## Hesaplar
+
+"Hesaplar" sayfası en çok beğendiğin hesapları sıralar. Birine basınca bütün gönderileri açılır; yanındaki listeden seçtiğin kategori o hesabın bütün gönderilerine uygulanır.
 
 ## Tarifler ve istatistikler
 
