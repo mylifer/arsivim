@@ -23,7 +23,7 @@ declare global {
     classify(s: Settings, items: Item[], cache?: Map<string, unknown>, learned?: Learned | null): Item[]
     learn(s: Settings, items: Item[], cache: Map<string, unknown>): Generator<void, { predict(items: Item[]): Generator<void, Learned> } | null>
   }
-  const Parse: { igDate(code: string): number; needsDetail(i: Item): boolean }
+  const Parse: { igDate(code: string): number; needsDetail(i: Item): boolean; needsFill(i: Item): boolean; xNote(text: string): { why: "" | "deleted" | "private" | "account"; author: string } | null }
   const Import: { read(f: File): Promise<{ backup?: { settings: Settings; items: Item[]; scans?: Record<string, Scan> }; items: Item[] }> }
   function allSources(s: Settings): Source[]
 }

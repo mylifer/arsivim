@@ -8,7 +8,7 @@ export type Platform = "instagram" | "youtube" | "x" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; gone?: number; checked?: number; place?: string; manualCat?: string
+  detail?: string; hidden?: boolean; filled?: number; gone?: number; checked?: number; place?: string; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
@@ -18,8 +18,9 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean
 }
+export type Fill = { on: boolean; left: number; until: number; error: string }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
@@ -30,7 +31,7 @@ export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone"
 
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
@@ -44,7 +45,7 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [],
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" },
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
@@ -83,8 +84,8 @@ export async function learn() {
     do {
       more = false
       const { items, settings } = state
-      const labels = hash("1" + JSON.stringify([settings.categories, settings.authorRules]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
-      const key = labels + hash(items.map(i => i.id + i.text.length).join())
+      const labels = hash("2" + JSON.stringify([settings.categories, settings.authorRules]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
+      const key = labels + hash(items.map(i => i.id + i.text.length + (i.authorName || "")).join())
       if (!items.length || key === learnedKey) break
       const cache = guesses
       if (modelKey !== labels) { model = await pieces(Cat.learn(settings, items, cache)); modelKey = labels }
@@ -103,8 +104,18 @@ export async function learn() {
 }
 const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
 
+/** X arşivinde kapanmış ya da gizli hesapların tweet'lerinde yazı yerine İngilizce bir uyarı durur: yazı sayılmaz, neden olarak saklanır. */
+async function tidy(all: Item[]) {
+  const hit = all.filter(i => i.platform === "x" && Parse.xNote(i.text))
+  for (const i of hit) {
+    const { why, author } = Parse.xNote(i.text)!
+    Object.assign(i, { text: "", gone: i.gone || Date.now(), goneWhy: why, ...(author && !i.author && { author }) })
+  }
+  for (let n = 0; n < hit.length; n += 1000) await DB.putItems(hit.slice(n, n + 1000))
+}
 export async function load() {
   const [saved, old, all, keys, videos, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), DB.all(), DB.keys("thumbs"), DB.keys("video"), DB.scans()])
+  await tidy(all)
   let settings = defaults(saved)
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
@@ -178,7 +189,10 @@ export async function newCollection(name: string) {
 
 /* ---------- Listeler ---------- */
 export const sameNav = (a: Nav, b: Nav) => a.kind === b.kind && ("id" in a ? a.id : "") === ("id" in b ? b.id : "")
+/** Ne yazısı ne resmi kalmış gönderi: yalnızca "Silinen ya da gizlenen" bölümünde gösterilir. */
+export const bare = (i: Item) => !!i.gone && !i.thumb && !i.fav && !i.note && !i.cols?.length && !i.text.replace(/https?:\/\/\S+/g, "").trim()
 export function inNav(i: Item, n: Nav) {
+  if (n.kind !== "gone" && bare(i)) return false
   switch (n.kind) {
     case "fav": return !!i.fav
     case "later": return !!i.later
@@ -457,6 +471,19 @@ async function applyLive(live: Live[]) {
   set({ live, scans, settings: { ...state.settings, playlists: saved?.playlists || state.settings.playlists } })
 }
 const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
+const askFill = async () => set({ fill: await browser.runtime.sendMessage({ type: "fill?" }) })
+export const FILL_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://pbs.twimg.com/*"]
+/** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
+export async function turnFill(on: boolean) {
+  if (on && !(await browser.permissions.request({ origins: FILL_HOSTS }))) return void toast("İzin verilmediği için eski tweet’ler tamamlanmayacak.")
+  await saveSettings({ fillOn: on })
+  browser.runtime.sendMessage({ type: "fillNow" }).catch(() => {})
+}
+export function fillText(f: Fill) {
+  if (f.until > Date.now()) return `X ara verdirdi, ${new Date(f.until).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })} gibi kendiliğinden devam edecek. ${num(f.left)} tweet kaldı.`
+  const mins = (f.left * 1.3) / 60
+  return `Eski tweet’ler tamamlanıyor: ${num(f.left)} tweet kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
+}
 export const checkUpdate = async () => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion" }) })
 export function start() {
   browser.runtime.onMessage.addListener((m: any) => {
@@ -464,14 +491,16 @@ export function start() {
     if (m.type === "detail" && !document.hidden) later()
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
+    if (m.type === "fill" && !document.hidden) set({ fill: m.state })
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
+    askFill()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askLive().then(autoUpdate) })
+  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askLive().then(autoUpdate) })
 }

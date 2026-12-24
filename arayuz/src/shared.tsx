@@ -3,7 +3,7 @@ import { Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { corrected, filtered, inNav, loadReading, navName, num, set, sorted, useArchive, type Item, type Nav } from "./archive"
+import { bare, corrected, fillText, filtered, inNav, loadReading, navName, num, saveSettings, set, sorted, turnFill, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
 import { recipeOf } from "./recipe"
 import { toast } from "sonner"
@@ -23,6 +23,7 @@ export function useLists() {
   const counts = useMemo(() => {
     const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
+      if (bare(i)) { n.gone++; n.all--; continue }
       if (i.cat) cat.set(i.cat, (cat.get(i.cat) || 0) + 1)
       else if (i.maybe) n.unsure++
       else n.none++
@@ -88,14 +89,16 @@ export function Empty() {
 
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
-  const { reading: r, newVersion, live, settings, items } = useArchive()
+  const { reading: r, newVersion, live, settings, items, fill } = useArchive()
+  const missing = useMemo(() => (settings.fillOn === undefined ? items.filter(Parse.needsFill).length : 0), [items, settings.fillOn])
+  const ask = missing > 100, busyFill = !!settings.fillOn && fill.on && fill.left > 0
   const [told, setTold] = useState(() => localStorage.told === "2")
   const offer = !told && items.length > 0 && !settings.bigPics
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan && !offer) return null
+  if (!r && !newVersion && !scan && !offer && !ask && !busyFill) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -107,7 +110,12 @@ export function Notices({ className }: { className?: string }) {
     <div className={cn("grid gap-2", className)}>
       {newVersion && <div className={box}><span className="flex-1">Arşivim {newVersion} hazır. Arşivin olduğu gibi kalır.</span>
         <Button size="sm" id="updateBtn" onClick={async () => { if ((await browser.runtime.sendMessage({ type: "applyUpdate" })) === "scanning") toast("Tarama sürüyor. Bitince yeniden dene.") }}>Şimdi geç</Button></div>}
-      {offer && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
+      {ask && <div className={box}><span className="min-w-60 flex-1">X’ten gelen {num(missing)} eski beğeninin resmi ve hesabı eksik. Arşivim bunları arka planda X’ten alabilir. X’e yalnızca tweet numaraları gider, hesabın gitmez.</span>
+        <Button size="sm" id="fillYes" onClick={() => turnFill(true)}>Tamamla</Button>
+        <Button size="sm" variant="ghost" onClick={() => saveSettings({ fillOn: false })}>Şimdi değil</Button></div>}
+      {busyFill && <div id="fillNow" className={box}><span className="min-w-60 flex-1">{fillText(fill)}</span>
+        <Button size="sm" variant="outline" onClick={() => turnFill(false)}>Durdur</Button></div>}
+      {offer && !ask && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
         <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
         <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>

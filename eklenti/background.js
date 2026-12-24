@@ -355,6 +355,12 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "backupNow") return autoBackup();
   if (m.type === "keep") return void keep();
   if (m.type === "live") return live();
+  // Yanıt bekleyen her istek burada karşılanır: ayrı dinleyicide olsa bu dinleyicinin boş yanıtı önce giderdi.
+  if (m.type === "fill?") return fillState;
+  if (m.type === "saveVideo") return saveVideo(m.id);
+  if (m.type === "takeThread") return takeThread(m.id);
+  if (m.type === "keepMedia") return keepMedia();
+  if (m.type === "dropBig") return DB.clear("big").then(notify);
   if (m.type === "showScan") return showScan();
   if (m.type === "stopScan") return void browser.tabs.remove([...scans].filter(([, s]) => running().includes(s)).map(([id]) => id));
   if (m.type === "openApp") return void openApp();

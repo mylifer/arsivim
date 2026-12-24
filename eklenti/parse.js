@@ -69,10 +69,17 @@ const Parse = (() => {
     const pics = list.filter(m => !m.video_info).map(m => m.media_url_https).filter(Boolean), video = list.map(m => bestVideo(m.video_info?.variants)).find(Boolean);
     return { ...(pics.length > 1 && { media: pics }), ...(video && { video }) };
   }
+  // X arşivinde görünmeyen tweet'in yazısı yerine konan uyarı. Uyarıysa { why, author }, değilse null.
+  function xNote(text) {
+    if (!/\{learnmore\}\s*$/.test(text || "")) return null;
+    return { why: /suspended|no longer exists/i.test(text) ? "account" : /limits who|protected/i.test(text) ? "private" : /deleted/i.test(text) ? "deleted" : "", author: text.match(/^This post from @(\w+)/i)?.[1] || "" };
+  }
+  const needsFill = i => i.platform === "x" && !i.author && !i.filled && !i.gone && !i.hidden && !xNote(i.text);
   // X'in başka sitelere gömülen gönderi verisi. Gönderi yoksa nedenini de söyler.
   function xEmbed(j) {
     if (j?.__typename === "TweetTombstone" || j?.tombstone) {
       const t = JSON.stringify(j);
+      if (/age.restricted|sensitive|might not be appropriate/i.test(t)) return { state: "closed" }; // duruyor ama herkese açık değil
       return { state: "gone", why: /suspended|no longer exists/i.test(t) ? "account" : /limits who|protected/i.test(t) ? "private" : /deleted/i.test(t) ? "deleted" : "" };
     }
     if (!j?.id_str) return { state: "unknown" };
@@ -226,5 +233,5 @@ const Parse = (() => {
   }
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xThread, xEmbed, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
+  return { igEmbed, xThread, xEmbed, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
 })();

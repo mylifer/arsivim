@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, day, loadSaved, num, saveSettings, set, useArchive } from "./archive"
+import { autoDays, day, fillText, loadSaved, num, saveSettings, set, turnFill, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -17,7 +17,7 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items, videos } = useArchive()
+  const { settings: s, saved, items, videos, fill } = useArchive()
   const [big, setBig] = useState({ n: 0, gb: 0 })
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
@@ -80,6 +80,10 @@ function Body() {
               <SelectTrigger id="autoDays" className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent align="end"><SelectItem value="1">Her gün</SelectItem><SelectItem value="3">3 günde bir</SelectItem><SelectItem value="7">Haftada bir</SelectItem><SelectItem value="0">Kapalı</SelectItem></SelectContent>
             </Select>} />
+        <Line id="fillOn" title="Eski tweet’leri tamamla" text="X arşiv dosyasından gelen beğenilerin eksik resimlerini ve hesap adlarını X’ten alır. X’e yalnızca tweet numaraları gider, hesabın gitmez. Silinmiş tweet’ler tamamlanamaz."
+          control={<Switch id="fillOn" checked={!!s.fillOn} onCheckedChange={turnFill} />}>
+          {s.fillOn && <p id="fillState" className="mt-2 text-sm font-medium">{fill.on && fill.left > 0 ? fillText(fill) : fill.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Eksik tweet kalmadı."}</p>}
+        </Line>
         <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın."
           control={<Switch id="watchOn" checked={!!s.watchOn} onCheckedChange={turnWatch} />}>
           {s.watchOn && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">

@@ -188,11 +188,5 @@ async function keepMedia() {
   saveLane("instagram");
   if (await mayUse({ origins: PIC_HOSTS })) { saveLane("x"); saveLane("youtube"); }
 }
-browser.runtime.onMessage.addListener(m => {
-  if (m.type === "saveVideo") return saveVideo(m.id);
-  if (m.type === "takeThread") return takeThread(m.id);
-  if (m.type === "keepMedia") return keepMedia();
-  if (m.type === "dropBig") return DB.clear("big").then(notify);
-});
 setTimeout(keepMedia, 45000);
 setInterval(keepMedia, HOUR);

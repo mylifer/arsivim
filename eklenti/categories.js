@@ -31,7 +31,7 @@ const PLACES = {
 DEFAULT_CATEGORIES.unshift(PLACES);
 
 const Cat = (() => {
-  const PSEUDO = 0.3, PRIOR = 1, L2 = 1e-3, POOL = 0.5, ENOUGH = 0.8, ALONE = 0.95, SHAKY = 0.4, MAYBE = 0.3;
+  const PSEUDO = 0.3, PRIOR = 1, L2 = 1e-3, POOL = 0.5, ENOUGH = 0.55, ALONE = 0.75, SHAKY = 0.4, MAYBE = 0.3;
   // Büyük/küçük harf ve Türkçe karakter farkını ortadan kaldırır: "Şarkı" = "sarki"
   const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -63,8 +63,11 @@ const Cat = (() => {
     const hits = new Map(); // kategori -> eşleşen farklı kelimeler
     const hit = (id, raw, w) => { if (!hits.has(id)) hits.set(id, new Map()); hits.get(id).set(raw, w); };
     for (const w of new Set(text.split(" "))) {
-      for (const c of rules.exact.get(w) || []) hit(c.id, c.raw, 1);
-      for (let n = 4; n <= w.length; n++) for (const c of rules.prefix.get(w.slice(0, n)) || []) hit(c.id, c.raw, 1);
+      // Aynı kelime bir kategoriye bir puan verir: "maç" ve "maçı" listede ayrı ayrı olsa da.
+      const one = new Map();
+      for (const c of rules.exact.get(w) || []) one.set(c.id, c.raw);
+      for (let n = 4; n <= w.length; n++) for (const c of rules.prefix.get(w.slice(0, n)) || []) one.set(c.id, c.raw);
+      for (const [id, raw] of one) hit(id, raw, 1);
       for (const [k, id, raw] of rules.phrases.get(w) || []) if (text.includes(k)) hit(id, raw, 2);
     }
     let cat = null, top = 0, second = 0;
@@ -111,7 +114,7 @@ const Cat = (() => {
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const mix = a => { for (let x = a.length - 1; x > 0; x--) { const j = (rnd() * (x + 1)) | 0; [a[x], a[j]] = [a[j], a[x]]; } return a; };
     // Çok büyük arşivde öğrenme uzamasın: önce kesin olanlar, sonra kelimeden bulunanlar.
-    const train = mix(rows).sort((a, b) => (b.w >= 1) - (a.w >= 1)).slice(0, 8000), df = new Map(), vocab = new Map(), min = train.length > 4000 ? 2 : 1;
+    const train = mix(rows).sort((a, b) => (b.w >= 1) - (a.w >= 1)).slice(0, 16000), df = new Map(), vocab = new Map(), min = train.length > 4000 ? 2 : 1;
     for (const r of train) { r.f = features(r.i); for (const f of r.f) df.set(f, (df.get(f) || 0) + 1); }
     yield;
     for (const [f, c] of df) if (c >= min) vocab.set(f, vocab.size);
