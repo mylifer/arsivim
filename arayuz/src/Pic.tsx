@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react"
-import { Play } from "lucide-react"
+import { ImageIcon, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { body, hasPic, hue, now, who, type Item } from "./archive"
+import { body, hasPic, hue, lacksPic, now, who, type Item } from "./archive"
 
 // Instagram resimleri veritabanında durur. Adresleri saklanır ki kaydırırken titremesin.
 const urls = new Map<string, string>()
@@ -57,7 +57,7 @@ function TextCard({ item: i, large, className }: { item: Item; large: boolean; c
     <span data-card className={cn("@container flex size-full flex-col gap-1.5 overflow-hidden rounded-[inherit] border bg-card p-3 text-left text-card-foreground", large && "gap-3 p-6", className)}>
       {name && <span className="flex min-w-0 items-center gap-1.5"><Initial name={name} className={large ? "size-9 text-base" : "size-5.5 text-[11px]"} /><span className={cn("truncate font-semibold", large ? "text-base" : "text-[13px]")} title={who(i)}>{name}</span></span>}
       <span className="min-h-0 flex-1 overflow-hidden"><span className={cn("[overflow-wrap:anywhere]", !i.text && "text-muted-foreground", large ? "line-clamp-[8] text-xl leading-snug" : text.length < 55 ? "line-clamp-4 text-[15px] leading-snug font-medium" : "line-clamp-5 text-[13px] leading-[1.35]")}>{text}</span></span>
-      <span className={cn("truncate text-muted-foreground", large ? "text-sm" : "text-xs")}>{i.date ? dates.format(i.date) : "Tarihi bilinmiyor"}</span>
+      <span className={cn("flex items-center gap-1.5 truncate text-muted-foreground", large ? "text-sm" : "text-xs")}>{lacksPic(i) && <ImageIcon className="size-3.5 shrink-0" aria-label="Resmi olabilir" />}{i.date ? dates.format(i.date) : "Tarihi bilinmiyor"}</span>
     </span>
   )
 }

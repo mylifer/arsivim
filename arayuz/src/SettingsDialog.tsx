@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, day, fillText, loadSaved, num, saveSettings, set, turnFill, useArchive } from "./archive"
+import { autoDays, day, fillText, loadSaved, num, saveSettings, set, turnFill, turnShow, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -84,6 +84,8 @@ function Body() {
           control={<Switch id="fillOn" checked={!!s.fillOn} onCheckedChange={turnFill} />}>
           {s.fillOn && <p id="fillState" className="mt-2 text-sm font-medium">{fill.on && fill.left > 0 ? fillText(fill) : fill.error === "izin" ? "Devam etmek için izin gerekiyor: bu anahtarı kapatıp yeniden aç." : fill.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Eksik tweet kalmadı."}</p>}
         </Line>
+        <Line id="xShow" title="Eski tweet’lerin resmini X’ten göster" text="Açtığın eski tweet X’in resmî kutusunda görünür, resmi arşivine de kaydedilir. X hangi tweet’e baktığını görebilir."
+          control={<Switch id="xShow" checked={!!s.xShow} onCheckedChange={turnShow} />} />
         <Line id="watchOn" title="Silinen gönderileri işaretle" text="Firefox açıkken arka planda yavaşça her gönderinin hâlâ yerinde olup olmadığına bakar. X ve YouTube resimlerinin küçük bir kopyasını da saklar ki gönderi silinirse resmi kalsın."
           control={<Switch id="watchOn" checked={!!s.watchOn} onCheckedChange={turnWatch} />}>
           {s.watchOn && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">

@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { AT, body, colName, day, hasPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
+import { AT, body, colName, day, hasPic, lacksPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
 import { Elsewhere, Media, Thread, VideoRow } from "./Media"
+import { FromX } from "./FromX"
 import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
 import { RecipeDialog } from "./RecipeDialog"
@@ -53,6 +54,10 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   const allTags = useMemo(() => [...new Set(s.items.flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "tr")), [s.items])
   const head = title(i), text = body(i), long = text.length > head.length + 3 || head.length > 140
   const pic = hasPic(i, s.pics) || s.videos.has(i.id)
+  // X'ten gösterilen tweet, resmi o sırada arşive girse de açık kaldıkça aynı kutuda kalır.
+  const fromX = useRef("")
+  if (!pic && lacksPic(i)) fromX.current = i.id
+  const live = fromX.current === i.id && !i.gone
   const recipe = recipeOf(i)
   const addTag = (e: React.FormEvent) => {
     e.preventDefault()
@@ -62,7 +67,8 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   }
   const info = (
     <div className={cn("flex flex-col gap-4", wide && "min-h-0 overflow-y-auto p-6 pt-14")}>
-      {pic && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Media item={i} /></div>}
+      {live && !wide && <div className="h-105 overflow-hidden rounded-xl border"><FromX item={i} /></div>}
+      {pic && !live && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Media item={i} /></div>}
       <div>
         <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
         {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}
@@ -128,8 +134,9 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   )
   if (!wide) return info
   return (
-    <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", pic && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
-      {pic && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Media item={i} className="bg-transparent object-contain" /></div>}
+    <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", (pic || live) && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
+      {live && <div className="h-[60vh] bg-muted md:h-full md:min-h-0"><FromX item={i} /></div>}
+      {pic && !live && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Media item={i} className="bg-transparent object-contain" /></div>}
       {info}
     </div>
   )

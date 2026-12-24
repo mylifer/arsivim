@@ -9,7 +9,7 @@ export type Platform = "instagram" | "youtube" | "x" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; manualCat?: string
+  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
   // classify() ekler:
@@ -19,7 +19,7 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean; xShow?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
@@ -394,6 +394,13 @@ export { wide }
 export async function setPlace(i: Item, id: string) { await patch([i.id], { place: id }); await locate() }
 
 /* ---------- Gönderi bilgileri ---------- */
+/** Resmi arşivde olmayan ama X'te resmi ya da videosu olabilecek tweet. X'in arşiv dosyası resim adreslerini vermez. */
+export const lacksPic = (i: Item) => i.platform === "x" && !i.thumb && !i.gone && !i.looked && (!!i.pic || (!i.author && !i.filled && (!i.text || /https:\/\/t\.co\/\w+\s*$/.test(i.text))))
+/** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
+export async function turnShow(on: boolean) {
+  if (on && !(await browser.permissions.request({ origins: ["https://platform.twitter.com/*", "https://cdn.syndication.twimg.com/*", "https://pbs.twimg.com/*"] }))) return void toast("İzin verilmediği için resimler X’ten gösterilmeyecek.")
+  await saveSettings({ xShow: on })
+}
 export const hasPic = (i: Item, pics: Set<string>) => (!!i.thumb && i.platform !== "instagram") || ((!!i.thumb || i.platform === "web") && pics.has(i.id))
 export const who = (i: Item) => (i.platform === "youtube" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
 // t.co kısaltmaları bir şey anlatmaz; öteki bağlantıların yalnızca sitesi yazılır.
@@ -562,6 +569,7 @@ export function start() {
   browser.runtime.onMessage.addListener((m: any) => {
     if (m.type === "changed") later()
     if (m.type === "detail" && !document.hidden) later()
+    if (m.type === "shown") set({ items: state.items.map(i => (i.id === m.id ? { ...i, ...m.change } : i)) })
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })

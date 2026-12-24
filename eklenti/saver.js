@@ -96,6 +96,34 @@ async function saveLane(platform) {
   if (done) notify();
 }
 
+/* --- X'in tweet kutusu ---
+   Kullanıcı eski bir tweet'i açtığında arayüz X'in resmî gömme kutusunu gösterir. Kutunun aldığı yanıttan o tweet'in resmi,
+   videosu ve yazanı öğrenilip saklanır; bir dahaki sefere resim arşivden gelir. Yalnızca kullanıcının açtığı tweet için çalışır. */
+browser.webRequest.onBeforeRequest.addListener(d => {
+  const id = new URL(d.url).searchParams.get("id"), top = d.frameAncestors?.[d.frameAncestors.length - 1]?.url || "";
+  if (!/^\d+$/.test(id || "") || !top.startsWith(browser.runtime.getURL(""))) return;
+  const f = browser.webRequest.filterResponseData(d.requestId), dec = new TextDecoder();
+  let body = "";
+  f.ondata = e => { f.write(e.data); body += dec.decode(e.data, { stream: true }); };
+  f.onstop = () => { f.close(); keepShown("x:" + id, body + dec.decode()).catch(e => console.warn("Tweet saklanamadı:", e)); };
+}, { urls: ["https://cdn.syndication.twimg.com/tweet-result*"] }, ["blocking"]);
+async function keepShown(id, body) {
+  const i = await DB.get("items", id);
+  let j; try { j = JSON.parse(body); } catch { return; }
+  const d = Parse.xEmbed(j), at = Date.now();
+  if (!i || i.thumb || (d.state !== "ok" && d.state !== "gone")) return;
+  const change = d.state === "gone" ? { gone: i.gone || at, goneWhy: d.why, checked: at }
+    : { looked: at, checked: at, filled: i.filled || at, author: d.author, url: `https://x.com/${d.author}/status/${id.slice(2)}`, ...(d.name && { authorName: d.name }), ...(!i.text && d.text && { text: d.text }),
+      ...(d.thumb && { thumb: d.thumb, kind: d.video ? "video" : "photo", ...(d.pics.length > 1 && { media: d.pics }), ...(d.video && { video: d.video }) }) };
+  await DB.patch([id], change);
+  browser.runtime.sendMessage({ type: "shown", id, change }).catch(() => {});
+  // Tweet silinirse de kalsın diye resimleri tam boy saklanır.
+  if (d.thumb && (await mayUse({ origins: PIC_HOSTS.slice(0, 1) }))) {
+    const pics = await bigPics({ ...i, ...change, video: "" });
+    if (pics.length) { await DB.put("big", id, pics); await DB.put("thumbs", id, await shrink(pics[0])); }
+  }
+}
+
 /* --- Videolar --- */
 const grabs = new Map(); // sekme no -> beklenen gönderi
 browser.webRequest.onBeforeRequest.addListener(d => {

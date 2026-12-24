@@ -85,6 +85,10 @@ Harita verisi: © OpenStreetMap katkıcıları (ODbL), Natural Earth, GeoNames (
 
 "Hesaplar" sayfası en çok beğendiğin hesapları sıralar. Birine basınca bütün gönderileri açılır; yanındaki listeden seçtiğin kategori o hesabın bütün gönderilerine uygulanır.
 
+## Eski tweet'lerin resimleri
+
+X'in arşiv dosyası resimleri içermez. Bir eski tweet'i açıp "X'ten göster"e bir kez basarsan, açtığın eski tweet'ler bundan sonra X'in resmî kutusunda görünür ve resimleri arşivine kaydedilir. X o sırada hangi tweet'e baktığını görebilir. Ayarlar'dan kapatabilirsin.
+
 ## Tarifler ve istatistikler
 
 Yazısında malzeme listesi olan gönderiler "Tarifler" bölümünde toplanır, "Tarif olarak aç" mutfakta okunacak sade sayfayı açar. "İstatistikler"de her çubuğa basınca o gönderiler açılır. Arama, yanlış yazılan kelimenin arşivdeki en yakınını da bulur.
