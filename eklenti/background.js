@@ -61,7 +61,14 @@ async function endAuto(tabId) {
   await openApp();
   browser.tabs.remove(tabId).catch(() => {});
 }
+// Reddit izni isteğe bağlı olduğundan okuyucu o sayfaya izin verildikten sonra eklenir.
+let onReddit = null;
+async function readReddit() {
+  if (onReddit || !(await browser.permissions.contains({ origins: ["https://www.reddit.com/*"] }))) return;
+  onReddit = await browser.contentScripts.register({ matches: ["https://www.reddit.com/*"], js: [{ file: "parse.js" }, { file: "content.js" }], runAt: "document_idle" });
+}
 async function openNext(tabId, keys, modes, auto) {
+  await readReddit().catch(console.error);
   const settings = await settingsNow(), known = allSources(settings);
   const [key, ...next] = keys.filter(k => known.some(s => s.key === k));
   if (!key && auto) return endAuto(tabId);
@@ -108,7 +115,7 @@ function save(scan, items, fromNet) {
     for (const r of res) {
       if (r.isNew) { scan.added++; scan.knownRun = 0; } else scan.knownRun++;
     }
-    for (const i of items) if (i.platform === "instagram" && i.thumb) wantThumb(i.id, i.thumb);
+    for (const i of items) if ((i.platform === "instagram" || i.platform === "reddit") && i.thumb) wantThumb(i.id, i.thumb);
     notify();
   });
   scan.queue = job.catch(e => { scan.error = String(e.message || e); console.error(e); });
@@ -384,6 +391,14 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (!scan) return null;
   if (m.type === "items") { await save(scan, m.items, false); tellLive(); return progress(scan); }
   if (m.type === "lists") { for (const l of m.lists) scan.lists.set(l.id, l); tellLive(); return progress(scan); }
+  if (m.type === "rdNeeds") return (await DB.all()).filter(Parse.rdNeeds).map(i => i.id.slice(7));
+  if (m.type === "rdFill") {
+    const got = new Set(m.items.map(i => i.id)), lost = m.ids.map(id => "reddit:" + id).filter(id => !got.has(id));
+    await DB.upsert(m.items.map(i => ({ ...i, lists: [] })));
+    if (lost.length) await DB.patch(lost, { looked: Date.now() });
+    for (const i of m.items) if (i.thumb) wantThumb(i.id, i.thumb);
+    return notify();
+  }
   if (m.type === "state") { scan.state = m.state; scan.until = m.until; return tellLive(); }
   if (m.type === "skip") return openNext(sender.tab.id, scan.next, scan.modes, scan.auto);
   if (m.type === "cancel") { scan.next = []; return tellLive(); }

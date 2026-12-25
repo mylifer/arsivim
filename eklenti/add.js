@@ -74,6 +74,8 @@ async function add(info, tab) {
     const lines = other ? [p.linkText || url.replace(/^https?:\/\/(www\.)?/, "")] : [p.title, p.desc !== p.title && p.desc];
     pic = (info.mediaType === "image" && info.srcUrl) || (other ? p.linkImage : p.image) || "";
     item = { id: "web:" + url, platform: "web", url, text: [...lines, info.selectionText].filter(Boolean).join("\n\n").slice(0, 8000), author: "", authorName: site, thumb: pic, kind: "", date: other ? 0 : p.date || 0, rich: true };
+    const rd = url.match(/^https:\/\/(?:www|old|new|sh)\.reddit\.com\/r\/(\w+)\/comments\/(\w+)/);
+    if (rd) item = { ...Parse.rdItem("t3_" + rd[2], { url: url.replace(/\/\/\w+\./, "//www."), author: Parse.rdSub(rd[1]) }), text: item.text, thumb: item.thumb, kind: "", date: item.date, rich: false };
   }
   const old = await DB.get("items", item.id);
   item.date ||= item.platform === "web" ? Date.now() : 0;

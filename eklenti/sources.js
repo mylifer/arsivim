@@ -16,6 +16,10 @@ const SOURCES = [
   // Kullanıcının kendi oynatma listelerini bulur; bulunan her liste ayrı bir kaynak olur.
   { key: "yt-lists", platform: "youtube", list: "saved", label: "Oynatma listelerim", finder: true,
     url: () => "https://www.youtube.com/feed/playlists", path: "^/feed/" },
+  { key: "rd-saved", platform: "reddit", list: "saved", label: "Kaydedilenler",
+    url: () => "https://www.reddit.com/user/me/saved/", path: "^/(user|u)/[^/]+/saved" },
+  { key: "rd-liked", platform: "reddit", list: "liked", label: "Yukarı oy verdiklerin",
+    url: () => "https://www.reddit.com/user/me/upvoted/", path: "^/(user|u)/[^/]+/upvoted" },
 ];
 
 // Bulunan ya da elle eklenen YouTube oynatma listeleri de birer kaynaktır. "by": başka kanalın listesi.

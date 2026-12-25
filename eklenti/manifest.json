@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.13.0",
-  "description": "Instagram, YouTube ve X'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
+  "version": "2.14.0",
+  "description": "Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
       "id": "arsivim-kisisel@arsivim.local",
@@ -36,7 +36,10 @@
     "https://i.ytimg.com/*",
     "https://cdn.syndication.twimg.com/*",
     "https://platform.twitter.com/*",
-    "https://video.twimg.com/*"
+    "https://video.twimg.com/*",
+    "https://www.reddit.com/*",
+    "https://*.redd.it/*",
+    "https://*.redditmedia.com/*"
   ],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "finder.js", "add.js", "reader.js"] },

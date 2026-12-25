@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState } from "react"
 import { CircleAlert, CircleCheck, CircleDashed, CirclePause, Clock, ExternalLink, FileDown, LoaderCircle, MoreHorizontal, RotateCcw } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -43,6 +44,7 @@ const ICON = { done: CircleCheck, half: CircleAlert, none: CircleDashed, live: L
 const INK: Record<Tone, string> = { done: "text-ok", half: "text-warn", none: "text-muted-foreground", live: "text-foreground", wait: "text-muted-foreground" }
 const BAR: Record<Tone, string> = { done: "bg-ok", half: "bg-warn", none: "bg-input", live: "animate-pulse bg-foreground", wait: "bg-muted-foreground/60" }
 
+const REDDIT = ["https://www.reddit.com/*", "https://*.redd.it/*", "https://*.redditmedia.com/*"]
 const cleanUser = (v: string) => {
   v = v.trim().replace(/^https?:\/\/[^/]+\//, "").replace(/^@/, "").replace(/[/?].*$/, "")
   return /^[\w.]{1,30}$/.test(v) ? v : ""
@@ -84,7 +86,14 @@ function ScanBody() {
       return user.current!.reportValidity()
     }
     // X yeni sitesinde veriyi bu adresten alır. İzin verilmezse sayfada görünen kısım okunur.
-    if (list.some(x => x.platform === "x")) await browser.permissions.request({ origins: ["https://api.x.com/*"] }).catch(() => {})
+    // İzin penceresi yalnızca doğrudan tıklamayla açılır, bu yüzden hepsi bir kerede istenir.
+    const ask = [...(list.some(x => x.platform === "x") ? ["https://api.x.com/*"] : []), ...(list.some(x => x.platform === "reddit") ? REDDIT : [])]
+    if (ask.length) await browser.permissions.request({ origins: ask }).catch(() => {})
+    if (ask.includes(REDDIT[0]) && !(await browser.permissions.contains({ origins: [REDDIT[0]] }))) {
+      toast("Reddit’e izin verilmediği için Reddit sayfaları alınmayacak.")
+      list = list.filter(x => x.platform !== "reddit")
+      if (!list.length) return
+    }
     if (igUser) await saveSettings({ igUser })
     await browser.runtime.sendMessage({ type: "start", keys: list.map(x => x.key), mode })
   }
@@ -136,11 +145,11 @@ function ScanBody() {
       </div>
       </div>
       <div className="grid min-h-0 gap-6 overflow-y-auto px-6 py-5">
-      <div className="grid items-start gap-x-6 gap-y-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
-      {(["instagram", "x", "youtube"] as Platform[]).map(p => {
+      <div className="grid items-start gap-x-6 gap-y-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
+      {(["instagram", "x", "reddit", "youtube"] as Platform[]).map(p => {
         const mine = rows.filter(r => r.src.platform === p), f = s.scans["file-" + p]
         return (
-          <section key={p} aria-label={PLATFORMS[p]} className={cn("min-w-0", p === "youtube" && "md:col-start-2 md:row-span-2 md:row-start-1")}>
+          <section key={p} aria-label={PLATFORMS[p]} className={cn("min-w-0", p === "youtube" && "md:col-start-2 md:row-span-3 md:row-start-1")}>
             <h3 className="mb-2 flex items-baseline justify-between font-semibold">{PLATFORMS[p]}<span className="text-[13px] font-medium text-muted-foreground">{mine.filter(r => !r.src.by && r.tone === "done").length} / {mine.filter(r => !r.src.by).length} tamam</span></h3>
             <ul className="divide-y rounded-xl border">
               {mine.map(({ src, tone, tag, text }) => {
@@ -167,7 +176,7 @@ function ScanBody() {
               })}
               {p !== "youtube" && (
                 <Row id={"file-" + p} tone={f ? "done" : "none"} tag={f ? "Eklendi" : "İsteğe bağlı"} label="En eskiler, arşiv dosyasından" n={f?.found || 0}
-                  text={f ? `Son dosya ${ago(f.last)} eklendi.` : p === "x" ? "X, sayfasında en eski beğenilerini göstermez. Onlar X’ten indirdiğin dosyayla gelir." : "Sayfada görünmeyen eski beğenilerin varsa Instagram’dan indirdiğin dosyayla gelir."}>
+                  text={f ? `Son dosya ${ago(f.last)} eklendi.` : p === "x" ? "X, sayfasında en eski beğenilerini göstermez. Onlar X’ten indirdiğin dosyayla gelir." : p === "reddit" ? "Reddit yalnızca son 1.000 kaydı gösterir. Daha eskileri Reddit’ten indirdiğin dosyayla gelir." : "Sayfada görünmeyen eski beğenilerin varsa Instagram’dan indirdiğin dosyayla gelir."}>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => file.current!.click()}><FileDown />Dosya seç</Button>
                 </Row>
               )}
@@ -190,10 +199,10 @@ function ScanBody() {
       <div className="grid gap-6 border-t pt-5 lg:grid-cols-2">
       <section>
         <h3 className="font-semibold">Dosyadan ekle</h3>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">X’ten ya da Instagram’dan indirdiğin arşivi veya daha önce aldığın yedeği seç. Zip dosyasını açma.</p>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">X’ten, Instagram’dan ya da Reddit’ten indirdiğin arşivi veya daha önce aldığın yedeği seç. Zip dosyasını açma.</p>
         <div onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]) }} className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-input p-4 text-sm text-muted-foreground", over && "border-primary bg-accent")}>
           <Button variant="secondary" disabled={busy} onClick={() => file.current!.click()}>Dosya seç</Button>ya da dosyayı buraya bırak
-          <input ref={file} id="file" type="file" accept=".zip,.json,.js,.html" multiple hidden onChange={async e => { const el = e.currentTarget; await add([...el.files!]); el.value = "" }} />
+          <input ref={file} id="file" type="file" accept=".zip,.json,.js,.html,.csv" multiple hidden onChange={async e => { const el = e.currentTarget; await add([...el.files!]); el.value = "" }} />
         </div>
       </section>
       <section>

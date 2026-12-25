@@ -74,7 +74,7 @@ export function People({ items, scroller }: { items: Item[]; scroller: React.Ref
               <button type="button" onClick={() => go({ kind: "acc", id: a.key })} className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60">
                 <Initial name={name} className="size-10 text-base" />
                 <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-baseline gap-2"><span className="truncate font-semibold">{name}</span><span className="shrink truncate text-sm text-muted-foreground">{[handle !== "@" + name && handle, PLATFORMS[i.platform]].filter(Boolean).join(", ")}</span></span>
+                  <span className="flex min-w-0 items-baseline gap-2"><span className="truncate font-semibold">{name}</span><span className="shrink truncate text-sm text-muted-foreground">{[handle !== "@" + name && handle !== name && handle, PLATFORMS[i.platform]].filter(Boolean).join(", ")}</span></span>
                   <span className="block truncate text-[13px] text-muted-foreground">{mix}</span>
                 </span>
                 <span className="text-sm font-semibold tabular-nums">{num(a.n)}</span>

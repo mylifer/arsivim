@@ -45,4 +45,28 @@ const KNOWN_ACCOUNTS = {
   urun: "trendyol, hepsiburada, amazon, amazon com tr, a101, migros, getir, yemeksepeti, getir yemek, campaign türkiye, mediacat, marketing türkiye, adweek, ads of the world, wirecutter, pazarlamasyon, bigumigu, ad age",
   istanbul: "eski istanbul, eski istanbul fotoğrafları, istanbul fotoğrafları arşivi, trt arşiv, trt arsiv, salt araştırma, 32 gün, 32 gün arşivi, history in pictures, historic photographs, eski türkiye, nostalji",
 };
-KNOWN_ACCOUNTS.ev = KNOWN_ACCOUNTS.mimari;
+// Konusu adından belli Reddit toplulukları.
+const KNOWN_SUBS = {
+  yemek: "Cooking food recipes Baking AskCulinary FoodPorn EatCheapAndHealthy slowcooking Coffee espresso tea Breadit Pizza MealPrepSunday veganrecipes grilling sushi steak KitchenConfidential budgetfood GifRecipes castiron fermentation",
+  yazilim: "programming learnprogramming webdev javascript reactjs Python node typescript rust golang java csharp cpp linux linuxquestions Ubuntu archlinux unixporn selfhosted homelab opensource github devops docker sysadmin sql datascience programminghorror cscareerquestions technology gadgets apple iphone Android firefox chrome macapps software privacy hacking netsec buildapc pcmasterrace raspberry_pi homeassistant emacs vim neovim commandline CodingTR",
+  yapayzeka: "ChatGPT OpenAI ClaudeAI ClaudeCode LocalLLaMA MachineLearning artificial StableDiffusion midjourney singularity Bard GeminiAI cursor PromptEngineering comfyui deeplearning",
+  tasarim: "design graphic_design Design web_design UI_Design userexperience UXDesign typography logodesign Art drawing painting learnart DigitalArt illustration blender 3Dprinting photography itookapicture analog photocritique PixelArt museum ArtHistory DesignPorn industrialdesign",
+  muzik: "Music listentothis hiphopheads indieheads Metal electronicmusic Jazz classicalmusic WeAreTheMusicMakers Guitar piano synthesizers vinyl LetsTalkMusic popheads ifyoulikeblank musictheory audiophile headphones progrockmusic postpunk",
+  film: "movies television MovieSuggestions TrueFilm criterion letterboxd MovieDetails moviequestions horror netflix ifyoulikeblank anime scifi Filmmakers cinematography documentaries Documentaries FIlm flicks televisionsuggestions boxoffice StarWars marvelstudios breakingbad thesopranos",
+  spor: "Fitness bodyweightfitness running soccer nba football sports formula1 tennis cycling yoga loseit nutrition GYM weightroom superlig galatasaray FenerbahceSK besiktas footballhighlights climbing swimming MMA ufc bicycling flexibility HealthyFood",
+  seyahat: "travel solotravel backpacking Shoestring digitalnomad CampingandHiking camping hiking onebag roadtrip VanLife EarthPorn CityPorn JapanTravel ItalyTravel Europetravel TravelHacks Ultralight",
+  moda: "malefashionadvice femalefashionadvice streetwear Sneakers SkincareAddiction MakeupAddiction fashion frugalmalefashion Watches fragrance HairCare rawdenim goodyearwelt",
+  ev: "HomeImprovement InteriorDesign malelivingspace femalelivingspace DIY woodworking gardening houseplants IndoorGarden CozyPlaces AmateurRoomPorn architecture ArchitecturePorn homedecorating organization CleaningTips plantclinic knitting crochet sewing",
+  bilim: "science askscience space Physics math chemistry biology psychology philosophy AskHistorians history explainlikeimfive todayilearned books literature suggestmeabook booksuggestions languagelearning EnglishLearning learnmath astronomy dataisbeautiful Damnthatsinteresting interestingasfuck educationalgifs coolguides neuroscience evrimagaci MapPorn linguistics GetStudying",
+  is: "personalfinance investing stocks wallstreetbets Entrepreneur smallbusiness startups economy Economics finance CryptoCurrency Bitcoin ethereum marketing SEO freelance careerguidance jobs business sales SaaS indiehackers sideproject financialindependence Yatirim borsavefon",
+  haber: "news worldnews politics geopolitics europe UpliftingNews nottheonion Turkey",
+  mizah: "funny memes dankmemes me_irl meirl Jokes AdviceAnimals comics ProgrammerHumor BlackPeopleTwitter WhitePeopleTwitter shitposting facepalm ContagiousLaughter Unexpected KGBTR ArsivUnutmaz comedyheaven rareinsults standupshots TikTokCringe",
+  oyun: "gaming Games pcgaming Steam SteamDeck NintendoSwitch PS5 PS4 xbox Minecraft leagueoflegends VALORANT GlobalOffensive DotA2 patientgamers ShouldIbuythisgame indiegames gamedev boardgames DnD Eldenring Fallout skyrim cs2 GameDeals truegaming",
+  hayvan: "aww cats dogs AnimalsBeingDerps AnimalsBeingBros AnimalsBeingJerks catpictures rarepuppers Eyebleach NatureIsFuckingLit birds Aquariums dogtraining CatAdvice NatureIsMetal wildlife StartledCats blackcats",
+  tasit: "cars Autos motorcycles carporn formula1 aviation electricvehicles teslamotors MechanicAdvice projectcar whatcarshouldIbuy flying trains",
+  iliski: "relationships relationship_advice AmItheAsshole dating dating_advice Parenting Marriage",
+  istanbul: "istanbul OldSchoolCool HistoryPorn TheWayWeWere OldPhotos Colorization",
+  mekan: "AbandonedPorn AncientRome ancientrome Archaeology OldPhotosInRealLife lostarchitecture castles",
+};
+for (const [id, names] of Object.entries(KNOWN_SUBS)) KNOWN_ACCOUNTS[id] = [KNOWN_ACCOUNTS[id], ...names.split(" ").map(n => "r/" + n)].filter(Boolean).join(", ");
+KNOWN_ACCOUNTS.ev = KNOWN_ACCOUNTS.ev ? KNOWN_ACCOUNTS.mimari + ", " + KNOWN_ACCOUNTS.ev : KNOWN_ACCOUNTS.mimari;

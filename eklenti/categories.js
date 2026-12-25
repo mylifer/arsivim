@@ -36,6 +36,8 @@ const Cat = (() => {
   const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+  // Reddit'te hesap yerine topluluk durur, adı konuyu da söyler: "r/AskHistorians" -> "Ask Historians"
+  const nameOf = i => i.platform === "reddit" ? (i.author || "").slice(2).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ") : i.authorName || "";
   // Kelimeler ek alabildiği için 4 harf ve üzeri kelimeler baştan eşleşir: "tarif" -> "tarifleri".
   function compile(categories) {
     const prefix = new Map(), exact = new Map(), phrases = new Map(); // söz öbekleri ilk kelimesine göre aranır
@@ -59,7 +61,7 @@ const Cat = (() => {
   // Dönüş: { cat, words, sure, scores }. Bir kategori ötekilerden en az iki puan öndeyse tahmin güvenilirdir
   // (elle düzeltilmiş gönderilerde ölçüldü: önde olunca %93, kıl payı olunca %59 doğru).
   function guess(rules, item) {
-    const text = " " + norm(`${item.text || ""} ${item.authorName || ""}`.replace(/https?:\/\/\S+/g, " ")) + " ";
+    const text = " " + norm(`${item.text || ""} ${nameOf(item)}`.replace(/https?:\/\/\S+/g, " ")) + " ";
     const hits = new Map(); // kategori -> eşleşen farklı kelimeler
     const hit = (id, raw, w) => { if (!hits.has(id)) hits.set(id, new Map()); hits.get(id).set(raw, w); };
     for (const w of new Set(text.split(" "))) {
@@ -89,7 +91,7 @@ const Cat = (() => {
      Bütünüyle bu bilgisayarda çalışır. Üretici olması, arayüz donmasın diye işin parça parça yapılabilmesi içindir. */
   const sigOf = i => (i.text || "").length + "|" + (i.authorName || "");
   function features(i) {
-    const t = norm(`${i.text || ""} ${i.authorName || ""}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 1).slice(0, 150), out = new Set();
+    const t = norm(`${i.text || ""} ${nameOf(i)}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 1).slice(0, 150), out = new Set();
     for (const w of t) { out.add(w); if (w.length > 5) out.add(w.slice(0, 5) + "~"); }
     const a = norm(i.author || "").replace(/ /g, "");
     for (let n = 0; n + 4 <= a.length; n++) out.add("#" + a.slice(n, n + 4));

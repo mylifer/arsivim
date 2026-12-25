@@ -240,7 +240,32 @@ const Parse = (() => {
     return { state: "ok", author, text, thumb, pics: pics.length ? pics : [best || thumb].filter(Boolean), video: nodes.map(n => n.video_url).find(Boolean) || "",
       kind: /Video/.test(type) || post?.is_video ? "video" : /Sidecar/.test(type) ? "album" : /Image/.test(type) ? "photo" : "" };
   }
+  /* Reddit gönderileri ve yorumları. "Hesap" olarak topluluk yazılır: konuyu en iyi o anlatır. */
+  const rdSub = s => (/^u_/i.test(s) ? "u/" + s.slice(2) : "r/" + s);
+  const rdItem = (id, e) => ({ id: "reddit:" + id, platform: "reddit", url: "https://www.reddit.com/comments/" + id.replace(/^t3_/, "") + "/", ...e });
+  const rdBody = s => (/^\[(removed|deleted)[^\]]*\]$/i.test((s || "").trim()) ? "" : (s || "").trim());
+  const web = u => (/^https?:\/\//.test(u || "") ? u : "");
+  function rdThing(c) {
+    const d = c?.data;
+    if (!d?.id || !d.permalink || !/^t[13]$/.test(c.kind)) return null;
+    const base = { url: "https://www.reddit.com" + d.permalink, author: rdSub(d.subreddit || "reddit"), date: (d.created_utc || 0) * 1000, rich: true };
+    if (c.kind === "t1") return rdItem("t1_" + d.id, { ...base, kind: "text", thumb: "", text: [d.link_title && "Yorum: " + d.link_title, rdBody(d.body)].filter(Boolean).join("\n\n") });
+    // Başka topluluktan aktarılan gönderinin resmi asıl gönderide durur.
+    const from = d.crosspost_parent_list?.[0] || d, pv = from.preview?.images?.[0];
+    const best = list => list?.find(x => (x.width || x.x) >= 600) || list?.at(-1);
+    const album = (from.gallery_data?.items || []).map(g => from.media_metadata?.[g.media_id]).filter(m => m?.status === "valid");
+    const media = album.map(m => web(m.s?.u) || web(best(m.p)?.u)).filter(Boolean);
+    const thumb = web(best(album[0]?.p)?.u) || media[0] || web(best(pv?.resolutions)?.url) || web(pv?.source?.url) || web(from.thumbnail);
+    const video = !!from.is_video || /video/.test(from.post_hint || ""), photo = !!album.length || from.post_hint === "image";
+    const link = !d.is_self && !video && !photo && !/(^|\.)(reddit\.com|redd\.it)$/.test(d.domain || "") ? web(d.url) : "";
+    if (photo && !media.length && web(from.url)) media.push(from.url);
+    return rdItem("t3_" + d.id, { ...base, text: [d.title, rdBody(d.selftext), link].filter(Boolean).join("\n\n"), thumb, kind: video ? "video" : photo ? "photo" : "text", ...(media.length && { media }) });
+  }
+  const rdList = j => (j?.data?.children || []).map(rdThing).filter(Boolean);
+  // Reddit'ten indirilen dosyada yalnızca numara ve adres vardır; yazısı sonradan alınır.
+  const rdNeeds = i => i.platform === "reddit" && !i.rich && !i.looked && !i.hidden && /^reddit:t[13]_/.test(i.id);
+
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, walk };
+  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, rdItem, rdSub, rdList, rdNeeds, walk };
 })();

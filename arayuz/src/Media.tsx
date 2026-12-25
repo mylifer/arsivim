@@ -41,7 +41,7 @@ export function VideoRow({ item: i }: { item: Item }) {
   const { videos } = useArchive()
   const [, redraw] = useState(0)
   const kept = videos.has(i.id)
-  if (i.platform === "youtube" || i.platform === "web" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
+  if (i.platform === "youtube" || i.platform === "web" || i.platform === "reddit" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
   async function save() {
     // İzin penceresi yalnızca doğrudan tıklamayla açılabilir.
     if (i.platform === "x" && !(await browser.permissions.request({ origins: ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"] }))) return void toast("İzin verilmediği için video alınamadı.")
@@ -108,6 +108,7 @@ export function Elsewhere({ item: i, strong }: { item: Item; strong?: boolean })
   if (i.platform === "x" && text) to.push(["Yazısını X’te ara", "https://x.com/search?f=live&q=" + encodeURIComponent(`"${words(i, 7)}"`)])
   if (text) to.push(["Google’da ara", "https://www.google.com/search?q=" + encodeURIComponent(i.platform === "youtube" ? `${text} ${i.author}` : text)], ["Google Görseller’de ara", "https://www.google.com/search?udm=2&q=" + encodeURIComponent(text)])
   if (i.author && (i.platform === "x" || i.platform === "instagram")) to.push([`@${i.author} hesabına git`, (i.platform === "x" ? "https://x.com/" : "https://www.instagram.com/") + i.author])
+  if (i.author && i.platform === "reddit") to.push([`${i.author} topluluğuna git`, "https://www.reddit.com/" + i.author.replace(/^u\//, "user/")])
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button size="sm" variant={strong ? "default" : "outline"} className="self-start"><Search />Başka yerde bul<ChevronDown /></Button></DropdownMenuTrigger>

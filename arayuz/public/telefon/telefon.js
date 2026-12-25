@@ -5,7 +5,7 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const num = n => n.toLocaleString("tr"), day = ms => ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "";
-  const NAMES = { instagram: "Instagram", youtube: "YouTube", x: "X", web: "Diğer siteler" }, OPEN = { instagram: "Instagram’da aç", youtube: "YouTube’da aç", x: "X’te aç", web: "Sitede aç" };
+  const NAMES = { instagram: "Instagram", youtube: "YouTube", x: "X", reddit: "Reddit", web: "Diğer siteler" }, OPEN = { instagram: "Instagram’da aç", youtube: "YouTube’da aç", x: "X’te aç", reddit: "Reddit’te aç", web: "Sitede aç" };
   let data = null, pics = {}, shown = [], drawn = 0, chip = "";
 
   /* --- Veri --- */

@@ -120,7 +120,7 @@ async function copyPics() {
     let fails = 0, done = 0;
     const have = new Set(await DB.keys("thumbs"));
     for (const i of await DB.all()) {
-      if (i.platform === "instagram" || !i.thumb || i.hidden || have.has(i.id)) continue;
+      if (i.platform === "instagram" || i.platform === "reddit" || !i.thumb || i.hidden || have.has(i.id)) continue;
       if (!(await settingsNow()).watchOn || fails >= 10) break;
       try {
         const url = /pbs\.twimg\.com\/media/.test(i.thumb) && !i.thumb.includes("?") ? i.thumb + "?name=small" : i.thumb;

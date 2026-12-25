@@ -22,7 +22,7 @@ export async function phoneCopy(which: "all" | "dear", tell: (done: number, all:
   const rows = items.map(i => ({
     p: i.platform, u: i.url, t: cut(i.text, 3000), x: cut([i.thread?.slice(1).map(t => t.text).join("\n"), i.picText, i.desc].filter(Boolean).join("\n"), 1500), a: who(i) === PLATFORMS[i.platform] ? undefined : who(i),
     c: i.cat || undefined, d: i.date || undefined, f: i.fav ? 1 : undefined, l: i.later ? 1 : undefined, v: i.kind === "video" || i.platform === "youtube" ? 1 : undefined, g: i.gone ? 1 : undefined,
-    note: i.note || undefined, tags: i.tags?.length ? i.tags : undefined, cols: i.cols?.length ? i.cols : undefined, i: i.platform === "x" || i.platform === "youtube" ? i.thumb || undefined : undefined,
+    note: i.note || undefined, tags: i.tags?.length ? i.tags : undefined, cols: i.cols?.length ? i.cols : undefined, i: i.platform === "x" || i.platform === "youtube" || i.platform === "reddit" ? i.thumb || undefined : undefined,
   }))
   const parts: string[] = [], order = items.map((i, n) => ({ i, n })).filter(o => s.pics.has(o.i.id)).sort((a, b) => +dear(b.i) - +dear(a.i))
   let size = 0, done = 0, kept = 0

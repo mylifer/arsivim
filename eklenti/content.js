@@ -90,7 +90,63 @@
       }
       return [...by.values()];
     },
+    // Yalnızca veri yolu kapanırsa kullanılır: sayfadaki kutuların kendi bilgileri.
+    reddit() {
+      const out = [];
+      for (const e of document.querySelectorAll("shreddit-feed shreddit-post, main shreddit-post")) {
+        const at = n => e.getAttribute(n) || "", path = at("permalink"), m = path.match(/^\/(r|u|user)\/([\w-]+)\/comments\/(\w+)/);
+        if (!m || out.some(i => i.id === "reddit:t3_" + m[3])) continue;
+        const img = [...e.querySelectorAll("img")].find(x => /(preview|external-preview|i)\.redd\.it/.test(x.src)), type = at("post-type");
+        out.push(Parse.rdItem("t3_" + m[3], { url: "https://www.reddit.com" + path, author: m[1] === "r" ? "r/" + m[2] : "u/" + m[2], text: at("post-title"), thumb: img?.src || "",
+          date: Date.parse(at("created-timestamp").replace(/(\.\d{3})\d*/, "$1").replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) || 0, kind: /video/.test(type) ? "video" : /image|gallery/.test(type) ? "photo" : "text" }));
+      }
+      return out;
+    },
   };
+
+  /* --- Reddit ---
+     Reddit bu iki listeyi hesabın sahibine düzenli veri olarak da verir: sayfa sayfa istenir, kaydırmak gerekmez.
+     Son 1.000 kayıttan eskisini vermez; onlar Reddit'ten indirilen dosyayla gelir ve yazıları burada tamamlanır. */
+  const ask = async path => {
+    for (let n = 0; ; n++) {
+      const r = await fetch(location.origin + path, { credentials: "include", headers: { accept: "application/json" } }).catch(() => null);
+      if (r?.status !== 429 && (r?.status || 500) < 500) return { status: r.status, json: r.ok ? await r.json().catch(() => null) : null };
+      if (stop || n >= 5) return { status: r?.status || 0, json: null };
+      await pause(r?.status === 429 ? Math.min(600, Number(r.headers.get("x-ratelimit-reset")) || 90) : 20);
+    }
+  };
+  // Dönüş: bitiş nedeni; veri alınamıyorsa "" (o zaman sayfa kaydırılarak okunur).
+  async function reddit() {
+    const me = await ask("/api/me.json"), name = me.json?.data?.name;
+    seen.push("me " + me.status + (name ? "+" : "-"));
+    if (!name) return me.json ? "login" : "";
+    const where = scan.list === "saved" ? "saved" : "upvoted";
+    let after = "", why = "end";
+    do {
+      const r = await ask(`/user/${encodeURIComponent(name)}/${where}.json?limit=100&raw_json=1${after && "&after=" + after}`);
+      seen.push(where + " " + r.status);
+      if (!r.json?.data) { if (!after) return stop ? "stopped" : ""; why = "blocked"; break; }
+      p = await browser.runtime.sendMessage({ type: "items", items: Parse.rdList(r.json) });
+      if (!p) return "gone";
+      if (p.error) return "error";
+      after = r.json.data.after || "";
+      tell("run");
+      show("Reddit'ten alınıyor", count() + (scan.more ? ` Sırada ${scan.more} sayfa daha var.` : ""), "Durdur", onStop);
+      if (scan.mode === "new" && p.knownRun >= 40) { why = "caughtup"; break; }
+      await sleep(rand(1200, 2000));
+    } while (after && !stop);
+    if (stop) return "stopped";
+    const need = why === "blocked" ? [] : await browser.runtime.sendMessage({ type: "rdNeeds" }) || [];
+    for (let n = 0; n < need.length && !stop; n += 100) {
+      show("Eski gönderilerin yazıları alınıyor", `Dosyadan gelen ${(need.length - n).toLocaleString("tr")} gönderi kaldı.`, "Durdur", onStop);
+      const ids = need.slice(n, n + 100), r = await ask("/api/info.json?raw_json=1&id=" + ids.join(","));
+      if (!r.json?.data) break;
+      await browser.runtime.sendMessage({ type: "rdFill", ids, items: Parse.rdList(r.json) });
+      await sleep(rand(1200, 2000));
+    }
+    return why;
+  }
+  const seen = [];
 
   const sent = new Map();
   async function collect() {
@@ -133,9 +189,19 @@
     lastChange = Date.now();
   }
 
-  let reason = "stopped";
+  let reason = "stopped", read = "";
   try {
-    while (!stop) {
+    if (scan.platform === "reddit") read = await reddit();
+    if (read === "gone") return;
+    if (read === "login") {
+      tell("login");
+      if (scan.more || scan.auto) skip.style.display = "block";
+      if (scan.auto) setTimeout(() => skip.onclick(), 15000);
+      return show("Reddit'e giriş yapman gerekiyor", "Giriş yaptıktan sonra aşağıdaki düğmeye bas.", "Taramaya devam et", () => browser.runtime.sendMessage({ type: "back" }));
+    }
+    if (read) reason = read;
+    lastChange = Date.now();
+    while (!stop && !read) {
       if (document.hidden) { tell("hidden"); await sleep(1000); lastChange = Date.now(); continue; }
       if (!onPage()) { reason = "left"; break; }
       p = await collect();
@@ -174,7 +240,7 @@
         await sleep(rand(700, 1300));
       }
     }
-    if (reason !== "error") { await sleep(500); await collect(); }
+    if (reason !== "error" && !read) { await sleep(500); await collect(); }
   } catch (e) { console.error("Arşivim:", e); reason = "error"; }
 
   if (reason === "end" && !(p?.found)) reason = "empty";
@@ -187,7 +253,7 @@
   }[reason];
   // Site yapısını değiştirdiğinde nedeni ekran görüntüsünden anlaşılsın; kişisel bilgi içermez.
   const n = sel => document.querySelectorAll(sel).length;
-  const clue = reason !== "empty" ? "" : `Tanı: ${[scan.platform + " " + scan.list, p?.version, n("article"), n("[data-href]"), n('a[href*="/status/"]'), n('[data-testid="tweet"]'), n("yt-lockup-view-model"), n('a[href*="list="]'), p?.api, p?.ops || "istek yok"].join(" / ")}`;
+  const clue = reason !== "empty" ? "" : `Tanı: ${[scan.platform + " " + scan.list, p?.version, n("article"), n("[data-href]"), n('a[href*="/status/"]'), n('[data-testid="tweet"]'), n("yt-lockup-view-model"), n('a[href*="list="]'), p?.api, p?.ops || "istek yok", ...seen, ...(scan.platform === "reddit" ? [n("shreddit-post")] : [])].join(" / ")}`;
   if (p?.next) return show(messages[0], `${count()} Birazdan sıradaki sayfaya geçilecek: ${p.next}`, "Burada bırak", () => {
     browser.runtime.sendMessage({ type: "cancel" });
     show("Tarama bitti", "Kalan sayfaları sonra Arşivim'den alabilirsin.", "Arşivime dön", () => browser.runtime.sendMessage({ type: "openApp" }));

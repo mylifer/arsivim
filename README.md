@@ -1,6 +1,6 @@
 # Arşivim
 
-Instagram, YouTube ve X'te beğendiğin ve kaydettiğin gönderileri tek yerde toplayan kişisel Firefox eklentisi. Veriler yalnızca kendi bilgisayarında durur, bu depoda yalnızca eklentinin kendisi vardır.
+Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplayan kişisel Firefox eklentisi. Veriler yalnızca kendi bilgisayarında durur, bu depoda yalnızca eklentinin kendisi vardır.
 
 ## Kur
 
@@ -14,7 +14,7 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 
 ## Kullan
 
-1. Instagram, X ve YouTube'a Firefox'ta giriş yapmış ol.
+1. Kullandığın sitelere (Instagram, X, YouTube, Reddit) Firefox'ta giriş yapmış ol.
 2. "Yenileri al"a bas, Instagram kullanıcı adını yaz.
 3. "Hepsini al"a bas. Sayfalar tek sekmede sırayla taranır, bitene kadar o sekmeyi önde tut. İstersen tek bir satırı da alabilirsin.
 4. Aynı pencerede her sayfanın durumu yazar: Tamam, Yarım, Alınmadı, Taranıyor ya da Sırada.
@@ -22,6 +22,8 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 YouTube'da kaydettiğin videolar "Daha sonra izle"den ve oynatma listelerinden gelir. YouTube bölümündeki "Kaydedilenler" satırında "Al"a basınca ikisi de sırayla alınır, listelerini kendisi bulur. Başka kanalların listeleri yalnızca sen istersen alınır.
 
 İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar.
+
+Reddit'te kaydettiklerin ve yukarı oy verdiklerin alınır. "Hesap" yerine topluluk durur (r/Cooking gibi), Hesaplar sayfasından bir topluluğun tamamını bir kategoriye verebilirsin. İlk seferde Firefox Reddit için izin sorar.
 
 Kısayollar: `/` arama, sağ ve sol ok tuşları gönderiler arasında gezme, ⌘ (Ctrl) ya da ⇧ ile tıklama çoklu seçim.
 
@@ -39,6 +41,8 @@ Taramadan sonra açıklamalar arka planda tek tek okunur (saatte yaklaşık 500 
 
 - **X:** Ayarlar > Hesabın > Verilerinin arşivini indir.
 - **Instagram:** Hesaplar Merkezi > Bilgilerin ve izinlerin > Bilgilerini dışa aktar. Biçim olarak **JSON**, tarih aralığı olarak **Tüm zamanlar** seç.
+
+- **Reddit:** Son 1.000 kayıttan eskisini göstermez. reddit.com/settings/data-request sayfasından verilerini iste. Dosyayı ekledikten sonra Reddit'in "Kaydedilenler"ini bir kez al: yazılar ve resimler o sırada gelir.
 
 Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 

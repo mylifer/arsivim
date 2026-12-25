@@ -42,7 +42,9 @@ const Import = (() => {
     return out;
   }
 
-  const wantName = n => /(^|\/)like(-part\d+)?\.js$/.test(n) || /(^|\/)(liked_posts|saved_posts|saved_collections)[^/]*\.(json|html)$/.test(n);
+  // Reddit'in "verilerini iste" dosyası: kaydedilenler, yorumlar ve oylar.
+  const RD = /(^|\/)(saved_posts|saved_comments|post_votes)[^/]*\.csv$/;
+  const wantName = n => RD.test(n) || /(^|\/)like(-part\d+)?\.js$/.test(n) || /(^|\/)(liked_posts|saved_posts|saved_collections)[^/]*\.(json|html)$/.test(n);
   // Instagram dosyalarında Türkçe harfler bozuk kodlanmış gelir ("Ã§" -> "ç").
   function fix(s) {
     if (!/[\u0080-\u00ff]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
@@ -66,7 +68,19 @@ const Import = (() => {
     return Parse.igItem(link[3], { author: author || link[1] || "", text, rich: !!text, likedAt: ts * 1000, kind: link[2] === "p" ? "" : "video", lists: [list] });
   }
 
+  function rdRecords(name, text) {
+    const comment = /saved_comments/.test(name), votes = /post_votes/.test(name), seen = new Set();
+    return text.split(/\r?\n/).flatMap((line, n) => {
+      const m = line.match(/^"?(\w+)"?,"?(https?:\/\/[^",]*reddit\.com(\/(?:r|u|user)\/([\w-]+)\/comments\/[^",\s]*))"?(?:,"?(\w+)"?)?/);
+      if (!m || seen.has(m[1]) || (votes && m[5] !== "up")) return [];
+      seen.add(m[1]);
+      const own = /^\/(u|user)\//.test(m[3]);
+      return [Parse.rdItem((comment ? "t1_" : "t3_") + m[1], { url: "https://www.reddit.com" + m[3], author: own ? "u/" + m[4] : Parse.rdSub(m[4]), text: "", lists: [votes ? "liked" : "saved"], order: 1.2e12 - n })];
+    });
+  }
+
   function parse({ name, text }) {
+    if (RD.test(name)) return rdRecords(name, text);
     const base = name.split("/").pop();
     if (/^like(-part\d+)?\.js$/.test(base) || /^\s*window\.YTD\.like/.test(text)) {
       return JSON.parse(text.slice(text.indexOf("["))).map(r => r.like).filter(l => l?.tweetId).map(l => {

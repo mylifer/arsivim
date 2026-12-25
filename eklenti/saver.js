@@ -3,8 +3,9 @@
    Hepsi bu bilgisayarda durur. İstekler çerezsizdir; yalnızca kullanıcı "Videoyu sakla" dediğinde ve başka yol
    kalmadığında gönderinin kendi sayfası arkadaki bir sekmede açılır. */
 const PIC_HOSTS = ["https://pbs.twimg.com/*", "https://i.ytimg.com/*"];
+const RD_HOSTS = ["https://*.redd.it/*", "https://*.redditmedia.com/*"];
 const X_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*"];
-const SAVE = { gap: { instagram: 6000, x: 900, youtube: 2500 }, fails: 8, room: 2e9, maxVideo: 600e6 };
+const SAVE = { gap: { instagram: 6000, x: 900, youtube: 2500, reddit: 1500 }, fails: 8, room: 2e9, maxVideo: 600e6 };
 const dear = i => !!(i.fav || i.note || i.cols?.length);
 const plain = { credentials: "omit" };
 async function getBlob(url, type, ms = 30000) {
@@ -46,6 +47,8 @@ async function bigPics(i) {
     if (d.state === "blocked" || d.state === "unknown") throw new Error("Instagram yanıt vermedi.");
     if (d.kind && !i.kind) await DB.patch([i.id], { kind: d.kind });
     list = d.pics || [];
+  } else if (i.platform === "reddit") {
+    list = i.media || [i.thumb].filter(Boolean);
   } else if (i.platform === "web") {
     return [];
   } else {
@@ -194,7 +197,7 @@ function saveVideo(id, quiet) {
 }
 async function takeVideo(id, quiet) {
   const i = await DB.get("items", id);
-  if (!i || i.platform === "youtube" || i.platform === "web") return { error: "Bu video saklanamıyor." };
+  if (!i || i.platform === "youtube" || i.platform === "web" || i.platform === "reddit") return { error: "Bu video saklanamıyor." };
   if (!(await roomLeft())) return { error: "Bilgisayarında az yer kaldığı için video saklanmadı." };
   try {
     let url = i.platform === "x" ? i.video : "", gone = false;
@@ -217,7 +220,7 @@ async function favVideos() {
   try {
     const have = new Set(await DB.keys("video"));
     let fails = 0;
-    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && i.platform !== "web" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
+    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && i.platform !== "web" && i.platform !== "reddit" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
       if (!(await settingsNow()).favVideo || fails >= 5) break;
       const r = await saveVideo(i.id, true);
       if (r.ok) fails = 0; else { fails++; await DB.patch([i.id], { videoTry: Date.now() }); }
@@ -232,6 +235,7 @@ async function keepMedia() {
   if (!s.bigPics || s.bigPics === "off") return;
   saveLane("instagram");
   if (await mayUse({ origins: PIC_HOSTS })) { saveLane("x"); saveLane("youtube"); }
+  if (await mayUse({ origins: RD_HOSTS })) saveLane("reddit");
 }
 setTimeout(keepMedia, 45000);
 setInterval(keepMedia, HOUR);

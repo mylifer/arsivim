@@ -5,7 +5,7 @@ import { recipeOf } from "./recipe"
 import { findPlace, label, loadAtlas, path, placeById, point, readPoint, wide, type Atlas, type Place } from "./places"
 import { askFor, pickFound, shows, type Ask } from "./spots"
 
-export type Platform = "instagram" | "youtube" | "x" | "web"
+export type Platform = "instagram" | "youtube" | "x" | "reddit" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
@@ -39,9 +39,9 @@ export type State = {
   open: string | null; picked: Set<string>; panel: Panel
 }
 
-export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X", web: "Diğer siteler" }
+export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X", reddit: "Reddit", web: "Diğer siteler" }
 // "Instagram’da aç" gibi yazılar için
-export const AT: Record<Platform, string> = { instagram: "Instagram’da", youtube: "YouTube’da", x: "X’te", web: "Sitede" }
+export const AT: Record<Platform, string> = { instagram: "Instagram’da", youtube: "YouTube’da", x: "X’te", reddit: "Reddit’te", web: "Sitede" }
 export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
@@ -410,7 +410,7 @@ export async function turnShow(on: boolean) {
   await saveSettings({ xShow: on })
 }
 export const hasPic = (i: Item, pics: Set<string>) => (!!i.thumb && i.platform !== "instagram") || ((!!i.thumb || i.platform === "web") && pics.has(i.id))
-export const who = (i: Item) => (i.platform === "youtube" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
+export const who = (i: Item) => (i.platform === "youtube" || i.platform === "reddit" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
 // t.co kısaltmaları bir şey anlatmaz; öteki bağlantıların yalnızca sitesi yazılır.
 const tidyLinks = (s: string) => s.replace(/\s*https?:\/\/t\.co\/\w+/g, "").replace(/https?:\/\/(?:www\.)?([^\s/?#]+)[^\s]*/g, "$1").trim()
 export function body(i: Item) {
@@ -430,7 +430,7 @@ export function whyText(i: Item) {
   if (i.why === "hesap") return "Bu hesabın gönderileri hep bu kategoriye gidiyor."
   if (i.why === "kelime") return `Neden burada? Yazısında ${w} geçiyor.`
   if (i.why === "benzer") return "Neden burada? Bu hesabın diğer gönderileri çoğunlukla burada."
-  if (i.why === "kanal") return `${i.authorName || i.author} bu konuda bilinen bir hesap.`
+  if (i.why === "kanal") return `${i.authorName || i.author} bu konuda bilinen bir ${i.platform === "reddit" ? "topluluk" : "hesap"}.`
   if (i.why === "ogrenme") return "Neden burada? Aynı kategorideki gönderilerine çok benziyor."
   if (i.maybe && !w) return `Emin değilim. “${catName(i.maybe)}” gönderilerine benziyor.`
   if (i.maybe) return `Emin değilim. Yazısında ${w} geçiyor, “${catName(i.maybe)}” olabilir.`
@@ -511,7 +511,7 @@ export async function importFile(f: File, tell: (part: number) => void) {
   }
   const at = r.items[0].platform
   await DB.put("meta", "scan:file-" + at, { last: Date.now(), found: r.items.length, added, reason: "end", fullDone: true, total: r.items.length })
-  return `Dosyada ${num(r.items.length)} gönderi var. ${added === r.items.length ? "Hepsi arşivine eklendi." : added ? `${num(added)} tanesi eklendi, ötekiler zaten arşivindeydi.` : "Hepsi zaten arşivinde, eklenecek yeni gönderi yok."}`
+  return `Dosyada ${num(r.items.length)} gönderi var. ${added === r.items.length ? "Hepsi arşivine eklendi." : added ? `${num(added)} tanesi eklendi, ötekiler zaten arşivindeydi.` : "Hepsi zaten arşivinde, eklenecek yeni gönderi yok."}${at === "reddit" && added ? " Yazılarını ve resimlerini de almak için Reddit’teki “Kaydedilenler”i bir kez al." : ""}`
 }
 export async function backup() {
   const blob = new Blob([JSON.stringify({ arsivim: 1, settings: state.settings, scans: await DB.scans(), items: await DB.all() })], { type: "application/json" })
