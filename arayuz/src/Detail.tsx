@@ -87,7 +87,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
       <div className="flex gap-2">
         <Button asChild size="lg" className="flex-1 bg-foreground text-background hover:bg-foreground/85"><a href={i.url} target="_blank" rel="noreferrer"><ExternalLink />{AT[i.platform]} aç</a></Button>
         <Button variant="outline" size="icon-lg" aria-label="Favori" aria-pressed={!!i.fav} title="Favori" onClick={() => patch([i.id], { fav: !i.fav })}><Heart className={cn("size-5", i.fav && "fill-current")} /></Button>
-        <Button variant="outline" size="icon-lg" aria-label="Sonra bak" aria-pressed={!!i.later} title="Sonra bak" className={cn(i.later && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85")} onClick={() => patch([i.id], { later: !i.later })}><Clock className="size-5" /></Button>
+        <Button variant="outline" size="icon-lg" aria-label="Sonra bak" aria-pressed={!!i.later} title="Sonra bak" className={cn(i.later && "bg-foreground text-background hover:bg-foreground/85 hover:text-background")} onClick={() => patch([i.id], { later: !i.later })}><Clock className="size-5" /></Button>
       </div>
       <div>
         <CatSelect item={i} />

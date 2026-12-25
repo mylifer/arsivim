@@ -1,13 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@custom-variant dark (&:is(.dark *, .dark));
 
 @font-face { font-family: "Geist"; src: url("./font/geist-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Geist"; src: url("./font/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Schibsted Grotesk"; src: url("./font/schibsted-grotesk-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Schibsted Grotesk"; src: url("./font/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
-/* Kitaplık: açık renk. Sinema: .dark. */
 :root {
   color-scheme: light;
   --font: "Geist", system-ui, sans-serif;
@@ -25,23 +21,6 @@
   --desk: #edf0ec; --panel: #ffffff; --tint: #dcebe3; --ask: #1f6b4f; --mark: #1f6b4f; --soft: #9cc4b1;
   --sea: #dfe9ec; --land: #fbfbf8; --edge: #c3cbc5; --edge-soft: #dfe3dd;
   --tile-l: 0.925; --tile-c: 0.045;
-}
-.dark {
-  color-scheme: dark;
-  --font: "Schibsted Grotesk", system-ui, sans-serif;
-  --background: #120f0e; --foreground: #ffffff;
-  --card: #1b1716; --card-foreground: #ffffff;
-  --popover: #211c1b; --popover-foreground: #ffffff;
-  --primary: #ffffff; --primary-foreground: #120f0e;
-  --secondary: #2d2826; --secondary-foreground: #ffffff;
-  --muted: #241f1e; --muted-foreground: #ada9a6;
-  --accent: #37312f; --accent-foreground: #ffffff;
-  --destructive: #ff8a7d; --ok: #7fd6a8; --warn: #f2b867;
-  --border: #37312f; --input: #48413e; --ring: #f0c8b8;
-  --sidebar: #1b1716; --bar: #d9795a;
-  --desk: #120f0e; --panel: #1f1a19; --tint: #2a2320; --ask: #4a2c57; --mark: #f0a083; --soft: #574c47;
-  --sea: #0c1113; --land: #2a2422; --edge: #5b504c; --edge-soft: #40383500;
-  --tile-l: 0.33; --tile-c: 0.055;
 }
 @theme inline {
   --font-sans: var(--font);

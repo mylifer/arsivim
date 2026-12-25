@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, NotebookPen, Plus, Shapes, Users } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, MoreHorizontal, NotebookPen, Plus, Shapes, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { hasPic, lacksPic, navName, newCollection, num, sameNav, set, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Posts, nav as walk } from "./Posts"
-import { AppMenu, BulkBar, Filters, LayoutSwitch, LookSwitch, NameDialog } from "./menus"
+import { AppMenu, BulkBar, Filters, LayoutSwitch, NameDialog } from "./menus"
 import { Masa, Today } from "./Masa"
 import { Pic } from "./Pic"
 import { MapView } from "./MapView"
@@ -73,7 +73,7 @@ export function Kitaplik() {
             <li><button type="button" onClick={() => setNaming(true)} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60"><Plus className={icon} />Yeni koleksiyon</button></li>
           </ul>
         </nav>
-        <div className="flex items-center justify-between border-t p-3"><LookSwitch className="bg-accent" /><AppMenu /></div>
+        <div className="border-t p-3"><AppMenu><Button variant="ghost" className="h-9 w-full justify-start gap-2.5 px-2.5"><MoreHorizontal className="size-4" />Menü</Button></AppMenu></div>
       </aside>
       <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", home ? "bg-desk pb-8" : "pb-24")}>
         <div data-bar className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
@@ -85,7 +85,7 @@ export function Kitaplik() {
           {!home && <Filters />}
           {shown.length > 0 && !home && nav.kind !== "map" && nav.kind !== "people" && nav.kind !== "stats" && <LayoutSwitch />}
           <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
-          <span className="flex gap-2 md:hidden"><LookSwitch /><AppMenu /></span>
+          <span className="flex gap-2 md:hidden"><AppMenu /></span>
         </div>
         <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
         {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}

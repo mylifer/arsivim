@@ -6,18 +6,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { backup, colName, newCollection, num, lookForUpdate, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type Look, type State } from "./archive"
-
-export function LookSwitch({ className }: { className?: string }) {
-  const { look } = useArchive()
-  return (
-    <ToggleGroup type="single" value={look} onValueChange={v => v && set({ look: v as Look, open: null, picked: new Set() })} aria-label="Görünüm" className={"rounded-full bg-secondary p-1 " + (className || "")}>
-      {([["kitaplik", "Kitaplık"], ["sinema", "Sinema"]] as const).map(([v, l]) => (
-        <ToggleGroupItem key={v} value={v} className="h-8 rounded-full! px-3.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">{l}</ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
-}
+import { backup, colName, newCollection, num, lookForUpdate, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type State } from "./archive"
 
 /** Gönderileri akış ya da liste olarak gösterir. */
 export function LayoutSwitch() {
@@ -86,7 +75,7 @@ export function AppMenu({ children }: { children?: React.ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children || <Button variant="ghost" size="icon-lg" aria-label="Diğer"><MoreHorizontal className="size-5" /></Button>}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-60">
+      <DropdownMenuContent align={children ? "start" : "end"} className="min-w-60">
         <DropdownMenuItem onSelect={() => set({ panel: "cats" })}><ListTree />Kategorileri düzenle</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => set({ panel: "settings" })}><Settings />Ayarlar</DropdownMenuItem>
         <DropdownMenuItem onSelect={backup}><Download />Yedek indir</DropdownMenuItem>

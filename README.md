@@ -10,7 +10,7 @@ Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek
 
 ## Güncellemeler
 
-Arşivim saatte bir ve her açılışta yeni sürüm var mı diye GitHub'daki sürüm sayfasına bakar, oraya senin hakkında bir şey göndermez. Yenisi çıkınca üstte bir satır, araç çubuğundaki simgede de "1" görünür. "Güncelle"ye bas ve Firefox'un iki sorusunu onayla: Arşivim yeni sürümle kendiliğinden açılır. Elle bakmak için sağ üstteki menüde "Yeni sürüm var mı?" durur. Hiçbir şey yapmazsan Firefox da günde bir kez kadar kendiliğinden günceller. Süren bir tarama kesilmez.
+Arşivim saatte bir ve her açılışta yeni sürüm var mı diye GitHub'daki sürüm sayfasına bakar, oraya senin hakkında bir şey göndermez. Yenisi çıkınca üstte bir satır, araç çubuğundaki simgede de "1" görünür. "Güncelle"ye bas ve Firefox'un iki sorusunu onayla: Arşivim yeni sürümle kendiliğinden açılır. Elle bakmak için sol alttaki "Menü"de "Yeni sürüm var mı?" durur. Hiçbir şey yapmazsan Firefox da günde bir kez kadar kendiliğinden günceller. Süren bir tarama kesilmez.
 
 ## Kullan
 
@@ -21,7 +21,7 @@ Arşivim saatte bir ve her açılışta yeni sürüm var mı diye GitHub'daki s�
 
 YouTube'da kaydettiğin videolar "Daha sonra izle"den ve oynatma listelerinden gelir. YouTube bölümündeki "Kaydedilenler" satırında "Al"a basınca ikisi de sırayla alınır, listelerini kendisi bulur. Başka kanalların listeleri yalnızca sen istersen alınır.
 
-İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar. Ana sayfa ikisinde de aynı panelleri gösterir: yeni gelenler, emin olunamayan gönderi, harita, yıllar, sonra bakılacaklar, taramalar ve geçmişten bir anı.
+Sol alttaki "Menü"de bulunan "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar. Ana sayfada şu paneller var: yeni gelenler, emin olunamayan gönderi, harita, yıllar, sonra bakılacaklar, taramalar ve geçmişten bir anı.
 
 Reddit'te kaydettiklerin ve yukarı oy verdiklerin alınır. "Hesap" yerine topluluk durur (r/Cooking gibi), Hesaplar sayfasından bir topluluğun tamamını bir kategoriye verebilirsin. İlk seferde Firefox Reddit için izin sorar.
 
@@ -54,11 +54,11 @@ Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi se
 
 ## Telefonda bakmak
 
-"…" menüsündeki "Telefona aktar", arşivinin telefonda açılan bir kopyasını tek dosya olarak indirir. İçinde arama, kategoriler ve küçük resimler var; açmak için internet gerekmez. Bu bir kopyadır: telefonda değişiklik yapılmaz, yeni beğenilerin için dosyayı yeniden alırsın. Dosyada bütün arşivin durduğu için onu yalnızca kendi telefonuna gönder.
+Sol alttaki "Menü"de duran "Telefona aktar", arşivinin telefonda açılan bir kopyasını tek dosya olarak indirir. İçinde arama, kategoriler ve küçük resimler var; açmak için internet gerekmez. Bu bir kopyadır: telefonda değişiklik yapılmaz, yeni beğenilerin için dosyayı yeniden alırsın. Dosyada bütün arşivin durduğu için onu yalnızca kendi telefonuna gönder.
 
 ## Silinen gönderiler
 
-"…" menüsündeki Ayarlar'dan açılır:
+Sol alttaki "Menü"de duran Ayarlar'dan açılır:
 
 - **Silinen gönderileri işaretle:** Artık açılmayanları bulur, site söylüyorsa nedenini de yazar (silinmiş, gizliye alınmış, hesap kapanmış).
 - **Büyük resimleri sakla:** Resimleri tam boy, YouTube videolarının açıklamasını yazı olarak saklar.
@@ -72,11 +72,11 @@ Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi se
 
 ## Yedek
 
-Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. "…" menüsündeki Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin. Geri yüklemek için dosyayı "Yenileri al" penceresinden ekle.
+Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin. Geri yüklemek için dosyayı "Yenileri al" penceresinden ekle.
 
 ## Kendiliğinden yapılanlar
 
-"…" menüsündeki **Ayarlar**'dan yönetilir:
+Sol alttaki "Menü"de duran **Ayarlar**'dan yönetilir:
 
 - **Yeni beğeniler:** Arşivim'i açtığında son bakışın üstünden 3 gün geçtiyse yenileri kendisi alır. Önce haber verir, "Şimdi değil" diyebilirsin.
 - **Silinen gönderiler:** Gönderilerin hâlâ yerinde olup olmadığına platformun kendisinden, giriş bilgilerin gönderilmeden bakılır. Yazıları ve küçük resimleri arşivinde kalır, videolar saklanmaz.

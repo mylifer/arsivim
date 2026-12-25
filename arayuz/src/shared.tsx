@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
 import { applyUpdate, bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
-import { CollectionActions, LayoutSwitch } from "./menus"
+import { CollectionActions } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
 import { toast } from "sonner"
@@ -73,7 +73,7 @@ export function Topics({ base, className }: { base: Item[]; className?: string }
     </div>
   )
 }
-export function Heading({ shown, className, layouts }: { shown: Item[]; className?: string; layouts?: boolean }) {
+export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
   const s = useArchive(), { nav, picked, q } = s, rank = meant(s)
   const fixed = useMemo(() => (q ? corrected(s) : ""), [q, s.items])
   return (
@@ -85,8 +85,7 @@ export function Heading({ shown, className, layouts }: { shown: Item[]; classNam
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
       {nav.kind === "acc" && <AccountCat id={nav.id} name={navName(nav)} />}
       {shown.length > 0 && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && <>
-        {!picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
-        {layouts && <LayoutSwitch />}</>}
+        {!picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}</>}
     </div>
   )
 }

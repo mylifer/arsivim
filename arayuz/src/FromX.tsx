@@ -3,12 +3,12 @@ import { ImageIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { turnShow, useArchive, type Item } from "./archive"
 
-const embed = (id: string, dark: boolean) => `https://platform.twitter.com/embed/Tweet.html?dnt=true&lang=tr&conversation=none&hideThread=true&theme=${dark ? "dark" : "light"}&id=${id}`
+const embed = (id: string) => `https://platform.twitter.com/embed/Tweet.html?dnt=true&lang=tr&conversation=none&hideThread=true&theme=light&id=${id}`
 /** Resmi arşivde olmayan tweet, X'in başka siteler için sunduğu resmî kutuda. Kullanıcı bir kez açmadıkça X'e bağlanılmaz. */
 export function FromX({ item: i }: { item: Item }) {
-  const { settings, look } = useArchive()
+  const { settings } = useArchive()
   const frame = useRef<HTMLIFrameElement>(null), [tall, setTall] = useState(0), [none, setNone] = useState(false), [stuck, setStuck] = useState(false)
-  const id = i.id.slice(2), dark = look === "sinema" || document.documentElement.classList.contains("dark")
+  const id = i.id.slice(2)
   useEffect(() => {
     setTall(0); setNone(false); setStuck(false)
     if (!settings.xShow) return
@@ -47,7 +47,7 @@ export function FromX({ item: i }: { item: Item }) {
     <div className="size-full overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-[550px] items-center px-4 py-2">
         <iframe ref={frame} key={id} title="Tweet" className="block w-full border-0 bg-transparent" style={{ height: tall || 420, colorScheme: "normal" }}
-          src={embed(id, dark)} />
+          src={embed(id)} />
       </div>
     </div>
   )
@@ -94,5 +94,5 @@ export function Passing() {
     })()
     return () => { on = false; browser.runtime.onMessage.removeListener(heard) }
   }, [])
-  return id ? <iframe key={id} title="" aria-hidden tabIndex={-1} data-passing className="pointer-events-none fixed top-0 -left-[600px] h-[600px] w-[500px] border-0" src={embed(id, false)} /> : null
+  return id ? <iframe key={id} title="" aria-hidden tabIndex={-1} data-passing className="pointer-events-none fixed top-0 -left-[600px] h-[600px] w-[500px] border-0" src={embed(id)} /> : null
 }

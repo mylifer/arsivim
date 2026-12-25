@@ -30,7 +30,6 @@ export type Scan = { last: number; found: number; added: number; reason: string;
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
 export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
-export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "mind"
 
 export type Layout = "akis" | "liste"
@@ -39,7 +38,7 @@ export type State = {
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: { version: string; ready: boolean; failed?: boolean }; ownWindow: boolean
-  look: Look; nav: Nav; /** Açık kategoride seçilen etiket */ tag: string; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
+  nav: Nav; /** Açık kategoride seçilen etiket */ tag: string; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
   open: string | null; picked: Set<string>; panel: Panel
   /** Gönderiler akış mı liste mi; pane: listede seçilen gönderi sağda duruyor */ layout: Layout; pane: boolean
@@ -54,7 +53,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
-  reading: null, newVersion: { version: "", ready: false }, ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
+  reading: null, newVersion: { version: "", ready: false }, ownWindow: false, nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }

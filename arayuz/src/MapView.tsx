@@ -106,7 +106,7 @@ function cluster(spots: Spot[], view: View, { w, h }: { w: number; h: number }, 
 
 /** Ana sayfadaki küçük harita. Bir yere basınca büyük harita orada açılır. */
 export function MiniMap() {
-  const { atlas, where, items, pics, look } = useArchive()
+  const { atlas, where, items, pics } = useArchive()
   // Yerleri bulmak uzun sürebilir: sayfa açıldıktan biraz sonra, parça parça başlar.
   useEffect(() => { if (atlas) return; const t = setTimeout(locate, 1200); return () => clearTimeout(t) }, [])
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 })
@@ -122,7 +122,7 @@ export function MiniMap() {
     return fit(near * 3 >= all ? BOXES.Türkiye : BOXES.Dünya, size.w, size.h)
   }, [spots, size])
   const pins = useMemo(() => (view ? cluster(spots, view, size, 58, -24).sort((a, b) => b.n - a.n).slice(0, 14) : []), [spots, view, size])
-  useLayoutEffect(() => { if (canvas.current && atlas && view) ground(canvas.current, atlas, view, size) }, [atlas, view, size, look])
+  useLayoutEffect(() => { if (canvas.current && atlas && view) ground(canvas.current, atlas, view, size) }, [atlas, view, size])
   function show(c: Cluster) {
     const xs = c.spots.map(q => q.p.x), ys = c.spots.map(q => q.p.y)
     if (c.spots.length === 1) focusPlace(c.spots[0].p)
@@ -231,7 +231,7 @@ export function MapView({ items }: { items: Item[] }) {
         taken.push(r); c.strokeText(p.name, x, y); c.fillText(p.name, x, y)
       }
     }
-  }, [atlas, view, size, clusters, s.look])
+  }, [atlas, view, size, clusters])
 
   function open(c: Cluster) {
     const xs = c.spots.map(q => q.p.x), ys = c.spots.map(q => q.p.y)
@@ -265,7 +265,7 @@ export function MapView({ items }: { items: Item[] }) {
             const top = c.spots[0], lit = !!sel && c.spots.some(q => path(q.p).includes(sel)), d = Math.min(50, 30 + Math.log2(c.n) * 3)
             return (
               <button key={top.p.id} type="button" onClick={() => open(c)} title={c.spots.length > 1 ? c.spots.slice(0, 6).map(q => q.p.name).join(", ") + (c.spots.length > 6 ? "…" : "") : label(top.p)} aria-label={`${top.p.name}${c.spots.length > 1 ? " ve çevresi" : ""}: ${num(c.n)} gönderi`}
-                className={cn("absolute top-0 left-0 grid place-items-center rounded-full border-2 border-background bg-bar text-[13px] font-semibold text-white tabular-nums shadow-md outline-none hover:z-10 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring dark:text-[#120f0e]", lit && "z-10 ring-3 ring-foreground")}
+                className={cn("absolute top-0 left-0 grid place-items-center rounded-full border-2 border-background bg-bar text-[13px] font-semibold text-white tabular-nums shadow-md outline-none hover:z-10 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring", lit && "z-10 ring-3 ring-foreground")}
                 style={{ width: d, height: d, transform: `translate(${c.x - d / 2}px, ${c.y - d / 2}px)` }}>{num(c.n)}</button>
             )
           })}
