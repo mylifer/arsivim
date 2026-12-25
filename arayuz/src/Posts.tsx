@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 import { AT, body, catName, day, hasPic, lacksPic, meant, num, now, patch, PLATFORMS, set, tagsOf, title, useArchive, who, type Item } from "./archive"
 import { Detail } from "./Detail"
+import { Logo } from "./Logo"
 import { Initial, Pic, VideoMark } from "./Pic"
 
 type Row = { head: string; cat?: string; items: Item[] } | { item: Item }
@@ -257,7 +258,7 @@ const Post = memo(function Post({ flow, item: i, open, picked, picking, onPick }
       <button {...opener} aria-label={`${title(i).slice(0, 80)}, ${PLATFORMS[i.platform]}`} className="flex size-full items-start gap-3.5 px-3 pt-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
-            <span className="mr-auto truncate text-sm font-semibold text-foreground">{name}</span>
+            <Logo of={i.platform} /><span className="mr-auto truncate text-sm font-semibold text-foreground">{name}</span>
             {i.fav && <Heart className="fill-current" aria-label="Favori" />}{i.later && <Clock aria-label="Sonra bak" />}{!!i.gone && <CloudOff aria-label="Silinmiş ya da gizlenmiş" />}{lacksPic(i) && <ImageIcon aria-label="Resmi olabilir" />}
             {!!i.date && <span className={cn("shrink-0", !pic && "group-hover:invisible group-has-[button[role=checkbox]:focus-visible]:invisible", !pic && (picking || picked) && "invisible")}>{short.format(i.date)}</span>}
           </span>
@@ -274,7 +275,7 @@ const Post = memo(function Post({ flow, item: i, open, picked, picking, onPick }
     <article aria-label={title(i).slice(0, 80)} data-lacks={lacksPic(i) ? i.id : undefined} className={cn("group relative isolate border-b py-6", picked && "before:absolute before:inset-x-0 before:inset-y-2 before:-z-10 before:rounded-2xl before:bg-tint sm:before:-inset-x-4")}>
       <div className="mb-3 flex items-center gap-3">
         <Initial name={name} className="size-10 text-base" />
-        <div className="min-w-0 flex-1 leading-tight"><p className="truncate font-semibold" title={who(i)}>{name}</p><p className="mt-0.5 truncate text-sm text-muted-foreground">{[PLATFORMS[i.platform], i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)].filter(Boolean).join(", ")}</p></div>
+        <div className="min-w-0 flex-1 leading-tight"><p className="flex items-center gap-1.5 font-semibold" title={who(i)}><Logo of={i.platform} /><span className="truncate">{name}</span></p><p className="mt-0.5 truncate text-sm text-muted-foreground">{(i.likedAt ? `${day(i.likedAt)} beğenildi` : day(i.date)) || PLATFORMS[i.platform]}</p></div>
         {tick}
       </div>
       <button {...opener} aria-label={`${title(i).slice(0, 80)}, ${PLATFORMS[i.platform]}`} className="block w-full rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
