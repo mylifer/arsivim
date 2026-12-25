@@ -99,7 +99,7 @@ export async function learn() {
     do {
       more = false
       const { items, settings } = state, blocks: number = (await DB.get("meta", "anlam"))?.blocks || 0
-      const labels = hash("3" + JSON.stringify([settings.categories, settings.authorRules, blocks >> 3]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
+      const labels = hash("4" + JSON.stringify([settings.categories, settings.authorRules, blocks >> 3]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
       const key = labels + hash(items.map(i => i.id + i.text.length + (i.authorName || "")).join())
       if (!items.length || key === learnedKey) break
       const cache = guesses

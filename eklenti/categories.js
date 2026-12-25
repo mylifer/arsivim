@@ -3,7 +3,7 @@
 const OLD_CATS = { papagan: ["hayvan", "Papağan"], yapayzeka: ["yazilim", "Yapay zekâ"] };
 
 const Cat = (() => {
-  const PSEUDO = 0.3, PRIOR = 1, DIM = 384, MIND = 0.7, L2 = 1e-3, POOL = 0.5, ENOUGH = 0.4, ALONE = 0.5, SHAKY = 0.35, MAYBE = 0.2;
+  const PSEUDO = 0.3, PRIOR = 1, DIM = 384, MIND = 1, L2 = 1e-3, POOL = 0.4, ENOUGH = 0.4, ALONE = 0.5, SHAKY = 0.35, MAYBE = 0.2;
   // Büyük/küçük harf ve Türkçe karakter farkını ortadan kaldırır: "Şarkı" = "sarki"
   const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -88,14 +88,15 @@ const Cat = (() => {
       if (y === undefined || !(i.text || "").trim()) continue;
       const key = authorKey(i) || i.id;
       perAuthor.set(key, (perAuthor.get(key) || 0) + 1);
-      rows.push({ y, key, w: i.manualCat ? 1.5 : sureCat ? 1 : PSEUDO, f: null, i, g });
+      // X'te hesaplar kişilerdir, her konudan yazarlar: hesaptan gelen kategori orada zayıf örnektir.
+      rows.push({ y, key, w: i.manualCat ? 3 : sureCat ? (i.platform === "x" ? 0.1 : 1) : PSEUDO, f: null, i, g });
     }
     if (rows.length < 150) return null;
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const mix = a => { for (let x = a.length - 1; x > 0; x--) { const j = (rnd() * (x + 1)) | 0; [a[x], a[j]] = [a[j], a[x]]; } return a; };
-    // Çok büyük arşivde öğrenme uzamasın: önce kesin olanlar, sonra kelimeden bulunanlar.
-    const train = mix(rows).sort((a, b) => (b.w >= 1) - (a.w >= 1)).slice(0, 16000), df = new Map(), vocab = new Map(), min = train.length > 4000 ? 2 : 1;
+    // Çok büyük arşivde öğrenme uzamasın: elle seçilenler hep içinde kalır.
+    const train = mix(rows).sort((a, b) => !!b.i.manualCat - !!a.i.manualCat).slice(0, 16000), df = new Map(), vocab = new Map(), min = train.length > 4000 ? 2 : 1;
     for (const r of train) { r.f = features(r.i); for (const f of r.f) df.set(f, (df.get(f) || 0) + 1); }
     yield;
     for (const [f, c] of df) if (c >= min) vocab.set(f, vocab.size);
@@ -178,7 +179,7 @@ const Cat = (() => {
         }
         for (const i of list) {
           const l = logs.get(i.id), u = sums.get(authorKey(i));
-          if (u?.n > 1) for (let c = 0; c < K; c++) p[c] = l[c] + POOL * (u.s[c] - l[c]) / Math.sqrt(u.n - 1);
+          if (u?.n > 1) for (let c = 0; c < K; c++) p[c] = l[c] + POOL * (u.s[c] - l[c]) / (u.n - 1);
           else p.set(l);
           let m = 0, s = 0;
           for (let c = 1; c < K; c++) if (p[c] > p[m]) m = c;
@@ -216,9 +217,11 @@ const Cat = (() => {
       const rule = ruleFor(settings, i, g);
       if (known.has(rule)) return rule === g.cat && rule !== nowId(settings.authorRules[key]) ? { ...i, cat: rule, why: "kelime", words: g.words, maybe: null } : { ...i, cat: rule, why: "hesap", words: [], maybe: null };
       const named = byName(rules, i);
-      if (named) return { ...i, cat: named, why: "kanal", words: [], maybe: null };
+      if (named && i.platform !== "x") return { ...i, cat: named, why: "kanal", words: [], maybe: null };
       const l = learned?.get(i.id)?.sig === sig ? learned.get(i.id) : null;
       const d = decide(g, l && rules.order.includes(l.cat) ? l : null);
+      // X'teki haber hesapları spordan da siyasetten de yazar: adları yalnızca gönderi bir şey söylemiyorsa sayılır.
+      if (named && !d.cat) return { ...i, cat: named, why: "kanal", words: [], maybe: null };
       if (d.cat && key) {
         if (!byAuthor.has(key)) byAuthor.set(key, new Map());
         byAuthor.get(key).set(d.cat, (byAuthor.get(key).get(d.cat) || 0) + 1);
