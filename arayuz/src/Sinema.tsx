@@ -13,7 +13,7 @@ import { Masa, Today } from "./Masa"
 import { MapView } from "./MapView"
 import { People } from "./People"
 import { Stats } from "./Stats"
-import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
+import { Empty, go, Heading, keepForToast, Notices, SearchBox, Topics, useLists } from "./shared"
 
 const PAD = "px-5 sm:px-10"
 function Link({ to, children }: { to: Nav; children: React.ReactNode }) {
@@ -60,7 +60,7 @@ export function Sinema() {
             {counts.recipes > 0 && <Pick to={{ kind: "recipes" }} n={counts.recipes} />}
             {counts.gone > 0 && <Pick to={{ kind: "gone" }} n={counts.gone} />}
             <DropdownMenuSeparator />
-            {s.settings.categories.map(c => <Pick key={c.id} to={{ kind: "cat", id: c.id }} n={counts.cat.get(c.id) || 0} />)}
+            {s.settings.categories.filter(c => counts.cat.get(c.id)).map(c => <Pick key={c.id} to={{ kind: "cat", id: c.id }} n={counts.cat.get(c.id) || 0} />)}
             <Pick to={{ kind: "none" }} n={counts.none} />
             {s.settings.collections.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel>Koleksiyonlarım</DropdownMenuLabel></>}
             {s.settings.collections.map(c => <Pick key={c.id} to={{ kind: "col", id: c.id }} n={counts.col.get(c.id) || 0} />)}
@@ -89,6 +89,7 @@ export function Sinema() {
         <main className={cn("pt-4 pb-24", PAD)}>
           <Notices className="mb-5" />
           <Heading shown={shown} className="mb-3" />
+          {nav.kind === "cat" && <Topics base={base} className="mb-3" />}
           <div className="mb-3 flex flex-wrap gap-2"><Filters /></div>
           {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
         </main>

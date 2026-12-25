@@ -12,7 +12,7 @@ import { Pic } from "./Pic"
 import { MapView } from "./MapView"
 import { People } from "./People"
 import { Stats } from "./Stats"
-import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "./shared"
+import { Empty, go, Heading, keepForToast, Notices, SearchBox, Topics, useLists } from "./shared"
 
 const icon = "size-4.5 shrink-0"
 // Bileşenin dışında durur ki her yenilenmede düğmeler baştan kurulmasın.
@@ -27,7 +27,7 @@ function Row({ to, n, children }: { to: Nav; n?: number; children: React.ReactNo
 }
 const Group = ({ children }: { children: React.ReactNode }) => <h2 className="px-2.5 pt-5 pb-1.5 text-[13px] font-semibold text-muted-foreground">{children}</h2>
 export function Kitaplik() {
-  const { s, shown, counts } = useLists()
+  const { s, base, shown, counts } = useLists()
   const scroller = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState(false)
   const nav: Nav = s.nav, home = nav.kind === "home" && s.items.length > 0
@@ -36,6 +36,9 @@ export function Kitaplik() {
     for (const i of s.items) if (i.cat && hasPic(i, s.pics) && !(m.get(i.cat)?.order! > i.order)) m.set(i.cat, i)
     return m
   }, [s.items, s.pics])
+  // Hazır kategorilerden boş duranlar listeyi kalabalıklaştırmasın; kullanıcının açtığı hep görünür.
+  const full = useMemo(() => new Set(s.items.map(i => i.cat)), [s.items])
+  const cats = s.settings.categories.filter(c => full.has(c.id) || !DEFAULT_CATEGORIES.some(d => d.id === c.id))
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
   return (
     <div className="flex h-full">
@@ -57,7 +60,7 @@ export function Kitaplik() {
           </ul>
           <Group>Kategoriler</Group>
           <ul>
-            {s.settings.categories.map(c => (
+            {cats.map(c => (
               <Row key={c.id} to={{ kind: "cat", id: c.id }} n={counts.cat.get(c.id)}>
                 <span className="size-5.5 shrink-0 overflow-hidden rounded-md bg-accent">{covers.has(c.id) && <Pic item={covers.get(c.id)!} plain />}</span>
               </Row>
@@ -85,6 +88,7 @@ export function Kitaplik() {
         </div>
         <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
         {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}
+        {nav.kind === "cat" && <Topics base={base} className="mt-1 mb-3" />}
         {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
       </main>
       <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>

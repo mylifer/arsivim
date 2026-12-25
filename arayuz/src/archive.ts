@@ -11,13 +11,13 @@ export type Item = {
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
-  fav?: boolean; later?: boolean; note?: string; tags?: string[]; cols?: string[]
+  fav?: boolean; later?: boolean; note?: string; tags?: string[]; noTags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
 }
-export type Category = { id: string; name: string; keywords: string[]; first?: boolean }
+export type Category = { id: string; name: string; keywords: string[]; first?: boolean; tags?: { name: string; words: string[] }[] }
 export type Settings = {
-  categories: Category[]; authorRules: Record<string, string>; igUser?: string
+  categories: Category[]; authorRules: Record<string, string>; authorTags?: Record<string, string>; loose?: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
   backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
 }
@@ -38,7 +38,7 @@ export type State = {
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
-  look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
+  look: Look; nav: Nav; /** Açık kategoride seçilen etiket */ tag: string; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
   open: string | null; picked: Set<string>; panel: Panel
 }
@@ -52,7 +52,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
-  reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
+  reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
 const subs = new Set<() => void>()
@@ -83,18 +83,27 @@ async function pieces<T>(g: Generator<void, T>): Promise<T> {
     await new Promise(ok => setTimeout(ok))
   }
 }
+// Yapay zekânın okuduğu gönderiler: her biri 384 sayı. Aynı gönderi yeniden okunduysa sonuncusu geçerlidir.
+async function meanings(blocks: number) {
+  const parts: { ids: string[]; vec: Int8Array }[] = [], at = new Map<string, number>()
+  for (let b = 0; b < blocks; b++) { const p = await DB.get("meta", "anlam:" + b); if (p) parts.push(p) }
+  const vec = new Int8Array(parts.reduce((n, p) => n + p.vec.length, 0))
+  let o = 0
+  for (const p of parts) { vec.set(p.vec, o); p.ids.forEach((id, n) => at.set(id, o / 384 + n)); o += p.vec.length }
+  return { at, vec }
+}
 export async function learn() {
   if (learning) { more = true; return }
   learning = true
   try {
     do {
       more = false
-      const { items, settings } = state
-      const labels = hash("2" + JSON.stringify([settings.categories, settings.authorRules]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
+      const { items, settings } = state, blocks: number = (await DB.get("meta", "anlam"))?.blocks || 0
+      const labels = hash("3" + JSON.stringify([settings.categories, settings.authorRules, blocks >> 3]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
       const key = labels + hash(items.map(i => i.id + i.text.length + (i.authorName || "")).join())
       if (!items.length || key === learnedKey) break
       const cache = guesses
-      if (modelKey !== labels) { model = await pieces(Cat.learn(settings, items, cache)); modelKey = labels }
+      if (modelKey !== labels) { model = await pieces(Cat.learn(settings, items, cache, blocks ? await meanings(blocks) : null)); modelKey = labels }
       const result = model && (await pieces(model.predict(items)))
       if (cache !== guesses) { modelKey = ""; more = true; continue } // bu sırada kategoriler değişti
       learned = result; learnedKey = key
@@ -108,7 +117,7 @@ export async function learn() {
     } while (more)
   } finally { learning = false }
 }
-const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
+const defaults = (s: Partial<Settings> = {}): Settings => ({ ...s, categories: s.categories || DEFAULT_CATEGORIES, ...(!s.categories && { added: ["duzen3"] }), authorRules: s.authorRules || {}, playlists: s.playlists || [], collections: s.collections || [] })
 
 /** X arşivinde kapanmış ya da gizli hesapların tweet'lerinde yazı yerine İngilizce bir uyarı durur: yazı sayılmaz, neden olarak saklanır. */
 async function tidy(all: Item[]) {
@@ -126,10 +135,12 @@ export async function load() {
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
   if (old?.map) { learned = old.map; learnedKey = old.key }
-  let grown = all.length ? Cat.addNew(settings, items) : null
-  const wider = all.length ? Cat.addWords(grown || settings) : null
-  if (wider) { before = Cat.classify(settings, items).filter(i => !i.cat).length; grown = wider }
-  if (grown) { settings = grown; guesses = new Map(); await DB.put("meta", "settings", settings) }
+  const renewed = all.length ? Cat.renew(settings, items) : null
+  if (renewed) {
+    before = Cat.classify(settings, items, new Map(), learned).filter(i => !i.cat).length
+    settings = renewed; guesses = new Map(); learned = null; learnedKey = modelKey = ""
+    await DB.put("meta", "settings", settings)
+  }
   set({ ready: true, settings, items: Cat.classify(settings, items, guesses, learned), pics: new Set(keys), videos: new Set(videos), scans })
   if (state.atlas) locate()
   learn()
@@ -168,7 +179,16 @@ export async function toggleIn(items: Item[], key: "tags" | "cols", val: string,
 export const catName = (id?: string | null) => state.settings.categories.find(c => c.id === id)?.name || "Kategorisiz"
 export const colName = (id: string) => state.settings.collections.find(c => c.id === id)?.name || "Koleksiyon"
 
+export const tagsOf = (i: Item) => Cat.tagsOf(state.settings, i)
+/** Kendiliğinden konan etiket kaldırılınca bir daha konmasın diye yazılır. */
+export async function dropTag(i: Item, t: string) {
+  if (i.tags?.includes(t)) await toggleIn([i], "tags", t, false)
+  await patch([i.id], { noTags: [...new Set([...(i.noTags || []), t])] })
+}
+/** Kullanıcının seçtiği yer kesindir: düzen yenilenirken esnek bırakılan kural varsa kalkar. */
+const firm = (keys: string[]) => ({ loose: Object.fromEntries(Object.entries(state.settings.loose || {}).filter(([k]) => !keys.includes(k))) })
 export async function setCat(list: Item[], cat: string) {
+  if (list.some(i => state.settings.loose?.["#" + i.id])) await saveSettings(firm(list.map(i => "#" + i.id)))
   await patch(list.map(i => i.id), { manualCat: cat })
   const key = list.length === 1 && cat !== "none" ? Cat.authorKey(list[0]) : ""
   const rest = key ? state.items.filter(i => !i.manualCat && i.cat !== cat && Cat.authorKey(i) === key) : []
@@ -176,13 +196,13 @@ export async function setCat(list: Item[], cat: string) {
   // Aynı hesabın diğer gönderilerini de taşımayı öner.
   toast(`${list[0].author} hesabının diğer ${num(rest.length)} gönderisi de "${catName(cat)}" olsun mu?`, {
     duration: 12000,
-    action: { label: "Evet, taşı", onClick: () => saveSettings({ authorRules: { ...state.settings.authorRules, [key]: cat } }) },
+    action: { label: "Evet, taşı", onClick: () => saveSettings({ authorRules: { ...state.settings.authorRules, [key]: cat }, ...firm([key]) }) },
   })
 }
 /** Hesabın bütün gönderileri tek kategoriye bağlanır; boşsa kural kalkar. Elle seçilmiş gönderilere dokunulmaz. */
 export async function setAccount(key: string, name: string, cat: string) {
   const { [key]: old, ...rest } = state.settings.authorRules
-  await saveSettings({ authorRules: cat ? { ...rest, [key]: cat } : rest })
+  await saveSettings({ authorRules: cat ? { ...rest, [key]: cat } : rest, ...firm([key]) })
   toast(cat ? `${name} artık hep “${catName(cat)}” kategorisinde.` : `${name} için kural kaldırıldı.`, {
     duration: 8000, action: { label: "Geri al", onClick: () => { const { [key]: _, ...now } = state.settings.authorRules; saveSettings({ authorRules: old ? { ...now, [key]: old } : now }) } },
   })
@@ -302,14 +322,21 @@ export function corrected(s: State) {
 }
 /** Anlamına göre bulunanlar yalnızca arandıkları yazı için geçerlidir; yazı değişince olağan aramaya dönülür. */
 export const meant = (s: State, q = s.q) => (s.mean?.rank && s.mean.q === q ? s.mean.rank : null)
+// "#kedi" hem elle yazılan hem kendiliğinden konan etiketlerde aranır. Etiketi olamayacak kategorilere hiç bakılmaz.
+function hasTag(i: Item, t: string, whole: boolean) {
+  const fits = (x: string) => (whole ? Cat.norm(x) === t : Cat.norm(x).startsWith(t))
+  return i.tags?.some(fits) || (!!state.settings.categories.find(c => c.id === i.cat)?.tags?.some(x => fits(x.name)) && tagsOf(i).some(fits))
+}
 export function filtered(s: State) {
   const rank = meant(s)
   const words = rank ? [] : plain(s.q).map(w => closest(w, s.items))
-  const tags = [...s.q.matchAll(/#(\S+)/g)].map(m => Cat.norm(m[1]))
+  const names = new Set(s.q.includes("#") ? [...s.settings.categories.flatMap(c => (c.tags || []).map(t => t.name)), ...s.items.flatMap(i => i.tags || [])].map(t => Cat.norm(t)) : [])
+  // Tam adı yazılan etiket varken adı onunla başlayan ötekiler gelmez ("#yaz" yazınca "Yazılım").
+  const tags = [...s.q.matchAll(/#(\S+)/g)].map(m => Cat.norm(m[1])).filter(Boolean).map(t => ({ t, whole: names.has(t) }))
   return s.items.filter(i =>
     (!s.platform || i.platform === s.platform) && (!s.list || i.lists.includes(s.list)) &&
     (!s.year || (!!i.date && new Date(i.date).getFullYear() === s.year)) &&
-    (!rank || rank.has(i.id)) && words.every(alt => alt.some(w => hay(i).includes(w))) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
+    (!rank || rank.has(i.id)) && words.every(alt => alt.some(w => hay(i).includes(w))) && tags.every(({ t, whole }) => hasTag(i, t, whole)))
 }
 export function sorted(list: Item[], sort: string) {
   // Tarihi bilinmeyenler iki yönde de sona kalır.
@@ -547,7 +574,7 @@ export async function importFile(f: File, tell: (part: number) => void) {
       }))
       tell(Math.min(1, (n + 1000) / all.length))
     }
-    const b = defaults(r.backup.settings), mine = state.settings.collections.filter(c => !b.collections.some(x => x.id === c.id))
+    const b = { ...defaults(r.backup.settings), added: r.backup.settings.added || [], loose: r.backup.settings.loose || {}, authorTags: r.backup.settings.authorTags || {} }, mine = state.settings.collections.filter(c => !b.collections.some(x => x.id === c.id))
     await saveSettings({ ...b, collections: [...b.collections, ...mine] })
     const old = await DB.scans()
     for (const [k, v] of Object.entries(r.backup.scans || {})) if (!old[k]) await DB.put("meta", "scan:" + k, v)
@@ -635,7 +662,7 @@ export function start() {
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })
-    if (m.type === "mind" && !document.hidden) set({ mind: m.state })
+    if (m.type === "mind") { if (!document.hidden) set({ mind: m.state }); if (!m.state.phase && !m.state.error) learn() }
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })

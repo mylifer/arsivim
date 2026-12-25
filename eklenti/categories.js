@@ -1,37 +1,9 @@
 "use strict";
-// Hazır kategoriler ve anahtar kelimeleri. Kullanıcı hepsini arayüzden değiştirebilir.
-const DEFAULT_CATEGORIES = [
-  ["yemek", "Yemek ve tarif", "tarif, yemek, yemeğ, mutfak, kahvaltı, tatlı tarif, çorba, salata, kurabiye, börek, makarna, fırında, malzemeler, lezzet, restoran, kahve, recipe, cooking, baking, delicious, restaurant, dessert, breakfast, dinner, foodie, chef, şef"],
-  ["yazilim", "Yazılım ve teknoloji", "yazılım, kodlama, programlama, geliştirici, teknoloji, bilgisayar, telefon, uygulama, javascript, python, github, developer, programming, coding, software, frontend, backend, startup, android, iphone, linux, tech, gadget, web sitesi, open source"],
-  ["yapayzeka", "Yapay zekâ", "yapay zeka, chatgpt, openai, claude, gemini, midjourney, prompt, prompts, machine learning, llm, ai, artificial intelligence, stable diffusion, anthropic"],
-  ["tasarim", "Tasarım ve sanat", "tasarım, sanat, çizim, illüstrasyon, grafik, tipografi, logo, sergi, ressam, heykel, figma, design, designer, illustration, typography, branding, artwork, artist, drawing, painting, poster, fotoğrafçı, photography, animasyon, animation"],
-  ["muzik", "Müzik", "müzik, şarkı, konser, albüm, gitar, piyano, beste, akustik, klip, official video, official audio, lyrics, remix, music, song, concert, album, guitar, playlist, spotify, live session, feat, ft"],
-  ["film", "Film ve dizi", "film, dizi, sinema, yönetmen, fragman, netflix, oyuncu, sahne, belgesel, movie, cinema, trailer, series, episode, documentary, imdb, anime"],
-  ["spor", "Spor ve sağlık", "spor, antrenman, egzersiz, fitness, futbol, basketbol, voleybol, maç, gol, koşu, yoga, pilates, sağlık, diyet, beslenme, kilo, protein, workout, exercise, football, health, training, stretching, gym"],
-  ["seyahat", "Seyahat", "seyahat, gezi, gezilecek, tatil, rota, otel, uçak bileti, kamp, plaj, müze, turist, vize, travel, trip, vacation, hotel, itinerary, places to visit, destination, camping, hidden gem, backpacking"],
-  ["moda", "Moda ve güzellik", "moda, kombin, elbise, ayakkabı, makyaj, cilt bakım, saç, kuaför, parfüm, güzellik, fashion, outfit, makeup, skincare, hairstyle, beauty, sneaker"],
-  ["ev", "Ev ve dekorasyon", "dekorasyon, mobilya, ev dekor, bahçe, bitki, iç mimar, mimari, kendin yap, tamir, temizlik, interior, home decor, furniture, garden, architecture, plants, diy, handmade, el yapımı, örgü"],
-  ["bilim", "Bilim ve eğitim", "bilim, uzay, fizik, kimya, biyoloji, matematik, psikoloji, felsefe, eğitim, ders, üniversite, sınav, ingilizce, kitap, science, space, physics, history, psychology, philosophy, university, education, learn, lecture, book, explained"],
-  ["is", "Ekonomi ve iş", "ekonomi, borsa, yatırım, dolar, enflasyon, girişim, pazarlama, satış, kariyer, maaş, iş ilanı, para kazan, marketing, business, finance, investing, entrepreneur, career, economy, sales, seo, freelance, bitcoin, kripto, crypto"],
-  ["haber", "Haber ve gündem", "haber, son dakika, gündem, seçim, meclis, bakan, belediye, açıklama yaptı, deprem, siyaset, news, breaking, election, politics, government"],
-  ["mizah", "Mizah", "komik, mizah, caps, şaka, gülmek, güldüm, meme, memes, funny, comedy, joke, lol, stand up, parodi, humor"],
-  ["oyun", "Oyun", "oyun, gameplay, gaming, gamer, playstation, xbox, nintendo, steam, minecraft, valorant, league of legends, walkthrough, speedrun, twitch"],
-  ["hayvan", "Hayvanlar", "kedi, köpek, hayvan, yavru, kuş, cat, cats, kitten, dog, dogs, puppy, animal, wildlife, pets"],
-].map(([id, name, kw]) => ({ id, name, keywords: kw.split(", ") }));
-const PLACES = {
-  id: "mekan", name: "Tarihi yerler ve olay mekânları", first: true,
-  keywords: ("tarihi yer, tarihi mekan, tarihi bina, tarihi yapı, tarihi eser, tarihi ev, tarihi konak, tarihi köşk, tarihi hamam, tarihi cami, tarihi kilise, tarihi çeşme, " +
-    "çekildiği yer, çekildiği mekan, çekildiği ev, çekildiği sokak, çekildiği bina, çekildiği konak, çekildiği köşk, filmin çekildiği, filmlerin çekildiği, sahnenin çekildiği, filmde kullanılan, filmdeki ev, filmdeki mekan, filmin mekan, film mekan, mekanı yeşilçam, mekan ı yeşilçam, yeşilçam mekan, neredeçekildi, nerdeçekildi, nerede çekildi, nerede çekilmiş, film location, filming location, movie location, " +
-    "then and now, then vs now, vs today, exact spot, exact location, crash site, crime scene, where it happened, dün bugün, dünü ve bugünü, günümüzdeki hali, bugünkü hali, aynı açıdan, hemen hemen aynı, " +
-    "nerede öldü, nerede kaza, nerede trafik, nerede yaşandı, nerede vuruldu, kaza yaptığı yer, yaşandığı yer, gerçekleştiği yer, işlendiği yer, öldürüldüğü yer, öldürüldüğü sokak, vurulduğu yer, vurulduğu sokak, " +
-    "yaşadığı ev, yaşadığı bina, yaşadığı apartman, oturduğu ev, oturduğu apartman, doğduğu ev, bu evde yaşadı, bu binada yaşadı, bu apartmanda yaşadı, uzun yıllar yaşadı, uzun yıllar yaşadığı, bulunduğu bina, bu binada, bu apartmanda, " +
-    "antik kent, ören yeri, kaya mezar, ancient city, ancient ruins, roman empire, historic site, historic place, historical place, historic building, world heritage, dünya mirası, " +
-    "arkeoloji, archaeology, archeology, kalıntı, harabe, höyük, kervansaray, medrese, manastır, sarnıç, tapınak, surları, osmanlı, ottoman, bizans, byzantine, selçuklu, hitit, unesco, castle, fortress, ruins, landmark, suikast, assassination").split(", "),
-};
-DEFAULT_CATEGORIES.unshift(PLACES);
+// Birleştirilen eski kategoriler: eski yedeklerdeki kimlikler yenisine çevrilir, adları da etiket olur.
+const OLD_CATS = { papagan: ["hayvan", "Papağan"], yapayzeka: ["yazilim", "Yapay zekâ"] };
 
 const Cat = (() => {
-  const PSEUDO = 0.3, PRIOR = 1, L2 = 1e-3, POOL = 0.5, ENOUGH = 0.55, ALONE = 0.75, SHAKY = 0.4, MAYBE = 0.3;
+  const PSEUDO = 0.3, PRIOR = 1, DIM = 384, MIND = 0.7, L2 = 1e-3, POOL = 0.5, ENOUGH = 0.4, ALONE = 0.5, SHAKY = 0.35, MAYBE = 0.2;
   // Büyük/küçük harf ve Türkçe karakter farkını ortadan kaldırır: "Şarkı" = "sarki"
   const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -49,7 +21,7 @@ const Cat = (() => {
       else add(k.length >= 4 ? prefix : exact, k, { id: c.id, raw });
     }
     const accounts = new Map();
-    for (const [id, names] of Object.entries(KNOWN_ACCOUNTS)) if (categories.some(c => c.id === id)) for (const n of names.split(", ")) if (!accounts.has(norm(n))) accounts.set(norm(n), id);
+    for (const [old, names] of Object.entries(KNOWN_ACCOUNTS)) for (const id of [OLD_CATS[old]?.[0] || old]) if (categories.some(c => c.id === id)) for (const n of names.split(", ")) if (!accounts.has(norm(n))) accounts.set(norm(n), id);
     return { accounts, prefix, exact, phrases, order: categories.map(c => c.id), first: new Set(categories.filter(c => c.first).map(c => c.id)) };
   }
   // Adından konusu belli hesap ya da kanal ("TRT Spor", "… - Topic" ve "…VEVO" YouTube'un müzik kanallarıdır).
@@ -60,9 +32,9 @@ const Cat = (() => {
   }
   // Dönüş: { cat, words, sure, scores }. Bir kategori ötekilerden en az iki puan öndeyse tahmin güvenilirdir
   // (elle düzeltilmiş gönderilerde ölçüldü: önde olunca %93, kıl payı olunca %59 doğru).
-  function guess(rules, item) {
+  function match(rules, item) {
     const text = " " + norm(`${item.text || ""} ${nameOf(item)}`.replace(/https?:\/\/\S+/g, " ")) + " ";
-    const hits = new Map(); // kategori -> eşleşen farklı kelimeler
+    const hits = new Map();
     const hit = (id, raw, w) => { if (!hits.has(id)) hits.set(id, new Map()); hits.get(id).set(raw, w); };
     for (const w of new Set(text.split(" "))) {
       // Aynı kelime bir kategoriye bir puan verir: "maç" ve "maçı" listede ayrı ayrı olsa da.
@@ -72,6 +44,10 @@ const Cat = (() => {
       for (const [id, raw] of one) hit(id, raw, 1);
       for (const [k, id, raw] of rules.phrases.get(w) || []) if (text.includes(k)) hit(id, raw, 2);
     }
+    return hits;
+  }
+  function guess(rules, item) {
+    const hits = match(rules, item); // kategori -> eşleşen farklı kelimeler
     let cat = null, top = 0, second = 0;
     // "first" kategorilerin kelimeleri çok özeldir ("çekildiği yer" gibi): iki puan, genel kelimelerin önüne geçer.
     for (const c of rules.first) {
@@ -97,15 +73,18 @@ const Cat = (() => {
     for (let n = 0; n + 4 <= a.length; n++) out.add("#" + a.slice(n, n + 4));
     return out;
   }
-  function* learn(settings, items, cache) {
+  // mind: yapay zekânın okuduğu gönderilerin anlam sayıları { at: kimlik -> sıra, vec }. Yoksa yalnızca yazıyla öğrenilir.
+  function* learn(settings, items, cache, mind = null) {
     const rules = compile(settings.categories), order = rules.order, K = order.length, at = new Map(order.map((c, n) => [c, n]));
     const look = i => { let g = cache.get(i.id); if (g?.sig !== sigOf(i)) cache.set(i.id, g = { ...guess(rules, i), sig: sigOf(i) }); return g; };
     const perAuthor = new Map(), rows = [];
     let n = 0;
     for (const i of items) {
       if (++n % 300 === 0) yield;
-      const rule = settings.authorRules[authorKey(i)], sureCat = i.manualCat || rule || byName(rules, i), g = look(i);
+      const g = look(i), sureCat = handOf(settings, i, g) || ruleFor(settings, i, g) || byName(rules, i);
       const y = at.get(sureCat ?? (g.sure ? g.cat : null));
+      // Eski geniş kategoride kalan ve kelimeleri bir şey söylemeyen gönderi yeni ayrımı yanlış öğretir.
+      if (!g.sure && sureCat && SPLIT[sureCat] && (settings.loose?.[i.manualCat ? "#" + i.id : authorKey(i)] === sureCat)) continue;
       if (y === undefined || !(i.text || "").trim()) continue;
       const key = authorKey(i) || i.id;
       perAuthor.set(key, (perAuthor.get(key) || 0) + 1);
@@ -151,6 +130,36 @@ const Cat = (() => {
         }
       }
     }
+    // Anlam sayılarından aynı kategorileri bilen ikinci, küçük bir sınıflayıcı.
+    const seen = mind ? train.filter(r => mind.at.has(r.i.id)) : [], D = DIM + 1, x = new Float32Array(D), q = new Float64Array(K);
+    const B = seen.length >= 300 ? new Float32Array(D * K) : null, BA = B && new Float32Array(D * K).fill(1e-6);
+    const sense = id => {
+      const o = mind.at.get(id) * DIM;
+      let len = 0, m = -Infinity, s = 0;
+      for (let d = 0; d < DIM; d++) { x[d] = mind.vec[o + d]; len += x[d] * x[d]; }
+      len = 1 / Math.sqrt(len || 1); x[DIM] = 1;
+      for (let d = 0; d < DIM; d++) x[d] *= len;
+      for (let c = 0; c < K; c++) { let a = 0; for (let d = 0, o = c * D; d < D; d++) a += B[o + d] * x[d]; q[c] = a; if (a > m) m = a; }
+      for (let c = 0; c < K; c++) s += q[c] = Math.exp(q[c] - m);
+      for (let c = 0; c < K; c++) q[c] /= s;
+    };
+    if (B) {
+      const size = new Float64Array(K);
+      for (const r of seen) size[r.y]++;
+      for (let e = 0; e < 5; e++) {
+        mix(seen);
+        for (let t = 0; t < seen.length; t++) {
+          if (t % 200 === 0) yield;
+          const r = seen[t], w = r.w * Math.sqrt(perAuthor.get(r.key)) * Math.pow(seen.length / K / size[r.y], 0.3);
+          sense(r.i.id);
+          for (let c = 0; c < K; c++) {
+            const e = (q[c] - (c === r.y)) * w;
+            if (Math.abs(e) < 1e-4) continue;
+            for (let d = 0, o = c * D; d < D; d++, o++) { const g = e * x[d] + 1e-5 * B[o]; BA[o] += g * g; B[o] -= (0.3 * g) / Math.sqrt(BA[o]); }
+          }
+        }
+      }
+    }
     return {
       // Her gönderi için [kategori, güven]. Aynı hesabın gönderileri birbirine ipucu verir.
       *predict(list) {
@@ -160,6 +169,7 @@ const Cat = (() => {
           if (++n % 200 === 0) yield;
           run(vec(features(i), look(i)));
           const l = Float32Array.from(p, q => Math.log(q + 1e-6)), k = authorKey(i);
+          if (B && mind.at.has(i.id)) { sense(i.id); for (let c = 0; c < K; c++) l[c] += MIND * Math.log(q[c] + 1e-6); }
           logs.set(i.id, l);
           if (!k) continue;
           if (!sums.has(k)) sums.set(k, { n: 0, s: new Float64Array(K) });
@@ -173,7 +183,9 @@ const Cat = (() => {
           let m = 0, s = 0;
           for (let c = 1; c < K; c++) if (p[c] > p[m]) m = c;
           for (let c = 0; c < K; c++) s += Math.exp(p[c] - p[m]);
-          out.set(i.id, { cat: order[m], p: Math.round(100 / s) / 100, sig: sigOf(i) });
+          // Konusu olmayan kısa sözler şakaya benzer. İçinde şaka belirtisi yoksa sohbettir: "Günlük hayat".
+          const chat = order[m] === "mizah" && at.has("hayat") && s > 1.2 && !look(i).scores.some(x => x[0] === "mizah");
+          out.set(i.id, { cat: chat ? "hayat" : order[m], p: Math.round(100 / s) / 100, sig: sigOf(i) });
         }
         return out;
       },
@@ -196,14 +208,15 @@ const Cat = (() => {
   function classify(settings, items, cache = new Map(), learned = null) {
     const rules = compile(settings.categories), known = new Set(rules.order), byAuthor = new Map();
     const out = items.map(i => {
-      const key = authorKey(i), rule = settings.authorRules[key];
-      if (i.manualCat) return { ...i, cat: known.has(i.manualCat) ? i.manualCat : null, why: "elle", words: [], maybe: null };
-      if (known.has(rule)) return { ...i, cat: rule, why: "hesap", words: [], maybe: null };
-      const named = byName(rules, i);
-      if (named) return { ...i, cat: named, why: "kanal", words: [], maybe: null };
-      const sig = sigOf(i);
+      const key = authorKey(i), sig = sigOf(i);
       let g = cache.get(i.id);
       if (g?.sig !== sig) cache.set(i.id, g = { ...guess(rules, i), sig });
+      const hand = handOf(settings, i, g);
+      if (hand) return { ...i, cat: known.has(hand) ? hand : null, why: "elle", words: [], maybe: null };
+      const rule = ruleFor(settings, i, g);
+      if (known.has(rule)) return rule === g.cat && rule !== nowId(settings.authorRules[key]) ? { ...i, cat: rule, why: "kelime", words: g.words, maybe: null } : { ...i, cat: rule, why: "hesap", words: [], maybe: null };
+      const named = byName(rules, i);
+      if (named) return { ...i, cat: named, why: "kanal", words: [], maybe: null };
       const l = learned?.get(i.id)?.sig === sig ? learned.get(i.id) : null;
       const d = decide(g, l && rules.order.includes(l.cat) ? l : null);
       if (d.cat && key) {
@@ -220,29 +233,96 @@ const Cat = (() => {
     for (const i of out) if (!learned && !i.cat && !i.manualCat && usual.has(authorKey(i))) { i.cat = usual.get(authorKey(i)); i.why = "benzer"; i.maybe = null; }
     return out;
   }
-  // Sonradan eklenen kategori, var olan arşive bir kez katılır. Kullanıcı silerse geri gelmez.
-  // Gönderilerinin çoğu bu kategoriye uyan hesapların kuralı da ona çevrilir. Elle seçilenlere dokunulmaz.
-  function addNew(settings, items) {
-    if (settings.added?.includes(PLACES.id)) return null;
-    const out = { ...settings, added: [...(settings.added || []), PLACES.id], authorRules: { ...settings.authorRules } };
-    if (!settings.categories.some(c => c.id === PLACES.id)) out.categories = [PLACES, ...settings.categories];
-    const rules = compile([PLACES]), seen = new Map();
-    for (const i of items) {
-      const k = authorKey(i);
-      if (!k || !out.authorRules[k]) continue;
-      const n = seen.get(k) || [0, 0];
-      seen.set(k, [n[0] + 1, n[1] + guess(rules, i).sure]);
+  const nowId = id => OLD_CATS[id]?.[0] || id;
+  // Bölünen kategoriler: "Haber" kuralı olan hesabın açıkça "Siyaset" olan gönderisi oraya gider. Yalnızca düzen yenilenirken
+  // var olan kurallar böyle esner (settings.loose), kullanıcının sonradan koyduğu kural kesindir.
+  const SPLIT = { haber: ["siyaset", "dunya", "ekonomi", "saglik"], tasarim: ["sanat", "foto"], bilim: ["kitap", "egitim", "saglik", "istanbul"], is: ["ekonomi"], mimari: ["ev"], ev: ["mimari"], spor: ["saglik"], seyahat: ["doga"], hayvan: ["doga"] };
+  const finer = (settings, key, cat, g) => cat && g.sure && settings.loose?.[key] === cat && SPLIT[cat]?.includes(g.cat) ? g.cat : cat;
+  const ruleFor = (settings, i, g) => finer(settings, authorKey(i), nowId(settings.authorRules[authorKey(i)]), g);
+  const handOf = (settings, i, g) => i.manualCat ? finer(settings, "#" + i.id, nowId(i.manualCat), g) : null;
+
+  /* Etiketler: kategorinin altındaki konular ("Hayvanlar" altında "Kedi"). Yazıdan bulunur, saklanmaz; kullanıcı kaldırırsa noTags'e yazılır. */
+  let tagRules = new Map(), tagOwner = null, tagCache = new Map();
+  function tagsOf(settings, i) {
+    if (tagOwner !== settings.categories) { tagOwner = settings.categories; tagRules = new Map(); tagCache = new Map(); }
+    if (!i.cat) return i.tags || [];
+    const c = settings.categories.find(c => c.id === i.cat);
+    if (!c?.tags?.length) return i.tags || [];
+    const sig = i.cat + "|" + sigOf(i), old = tagCache.get(i.id);
+    let auto = old?.sig === sig ? old.auto : null;
+    if (!auto) {
+      if (!tagRules.has(c.id)) tagRules.set(c.id, { ...compile(c.tags.map(t => ({ id: t.name, keywords: t.words }))), accounts: new Map() });
+      const hits = match(tagRules.get(c.id), i), size = t => [...hits.get(t).values()].reduce((a, b) => a + b, 0);
+      auto = [...hits.keys()].sort((a, b) => size(b) - size(a)).slice(0, 3);
+      tagCache.set(i.id, { sig, auto });
     }
-    for (const [k, [all, hits]] of seen) if (hits === all || (hits >= 2 && hits / all >= 0.4)) out.authorRules[k] = PLACES.id;
-    return out;
+    const fixed = settings.authorTags?.[authorKey(i)];
+    if (!i.tags?.length && !i.noTags?.length && !fixed) return auto;
+    return [...new Set([...(i.tags || []), ...(fixed && c.tags.some(t => t.name === fixed) ? [fixed] : []), ...auto])].filter(t => !i.noTags?.includes(t));
   }
-  // Yeni kelimeler var olan kategorilere bir kez eklenir. Kullanıcı sonradan silerse geri gelmez.
-  function addWords(settings) {
-    if (settings.added?.includes("bilgi1")) return null;
-    return { ...settings, added: [...(settings.added || []), "bilgi1"], categories: settings.categories.map(c => {
-      const have = new Set(c.keywords.map(norm)), more = (EXTRA_WORDS[c.id] || "").split(", ").filter(w => w && !have.has(norm(w)));
-      return more.length ? { ...c, keywords: [...c.keywords, ...more] } : c;
-    }) };
+
+  // Kısa adlı, etiketli yeni düzen var olan arşive bir kez uygulanır. Kullanıcının kendi açtığı kategoriler ve değiştirdiği adlar kalır.
+  const covers = (list, w) => { const n = norm(w); return list.some(x => x === n || (x.length >= 4 && !x.includes(" ") && n.startsWith(x))); };
+  function renew(settings, items) {
+    if (settings.added?.includes("duzen3")) return null;
+    const names = new Set(Object.values(OLD_NAMES).flat()), have = new Map(settings.categories.map(c => [c.id, c])), own = new Map(DEFAULT_CATEGORIES.map(c => [c.id, c.keywords.map(norm)]));
+    // Bir kelime artık başka bir kategorinin konusuysa eskisinden çıkar ("bitcoin": İş -> Ekonomi).
+    const kept = (id, words) => words.filter(w => covers(own.get(id), w) || ![...own].some(([o, l]) => o !== id && covers(l, w)));
+    const categories = DEFAULT_CATEGORIES.map(c => {
+      const old = have.get(c.id), extra = [old, ...Object.entries(OLD_CATS).filter(([, [to]]) => to === c.id).map(([id]) => have.get(id))].filter(Boolean).flatMap(o => o.keywords);
+      const seen = new Set(c.keywords.map(norm));
+      return { ...c, name: old && !names.has(old.name) ? old.name : c.name, keywords: [...c.keywords, ...kept(c.id, extra).filter(w => !seen.has(norm(w)) && seen.add(norm(w)))] };
+    });
+    categories.push(...settings.categories.filter(c => !own.has(c.id) && !OLD_CATS[c.id]));
+    const authorRules = {}, authorTags = { ...settings.authorTags }, loose = {}, sums = new Map(), rules = compile(categories);
+    for (const [k, id] of Object.entries(settings.authorRules)) {
+      authorRules[k] = nowId(id);
+      if (OLD_CATS[id]) authorTags[k] = OLD_CATS[id][1];
+      if (SPLIT[nowId(id)]) loose[k] = nowId(id);
+    }
+    // Bölünen kategorideki hesap, gönderilerinin çoğu hangi yeni kategoriyi anlatıyorsa ona geçer ("Tasarım" -> "Sanat").
+    for (const i of items) {
+      const k = authorKey(i), hand = nowId(i.manualCat);
+      if (hand && SPLIT[hand]) loose["#" + i.id] = hand;
+      if (!loose[k]) continue;
+      if (!sums.has(k)) sums.set(k, new Map());
+      for (const [c, n] of guess(rules, i).scores) sums.get(k).set(c, (sums.get(k).get(c) || 0) + Math.min(3, n));
+    }
+    for (const [k, m] of sums) {
+      const rule = loose[k], [to, n] = [...m].filter(([c]) => SPLIT[rule].includes(c)).sort((a, b) => b[1] - a[1])[0] || [];
+      if (n >= 3 && n >= 1.5 * (m.get(rule) || 0)) { authorRules[k] = to; delete loose[k]; }
+    }
+    // Mekânlar kategorisi hiç gelmemişse: gönderileri çoğunlukla bir yeri gösteren hesaplar oraya geçer.
+    if (!settings.added?.includes("mekan")) {
+      const places = compile([DEFAULT_CATEGORIES.find(c => c.id === "mekan")]), seen = new Map();
+      for (const i of items) {
+        const k = authorKey(i);
+        if (!authorRules[k]) continue;
+        const n = seen.get(k) || [0, 0];
+        seen.set(k, [n[0] + 1, n[1] + guess(places, i).sure]);
+      }
+      for (const [k, [all, hits]] of seen) if (hits === all || (hits >= 2 && hits / all >= 0.4)) { authorRules[k] = "mekan"; delete loose[k]; }
+    }
+    return { ...settings, categories, authorRules, authorTags, loose, added: [...new Set([...(settings.added || []), "mekan", "bilgi1", "duzen3"])] };
   }
-  return { norm, compile, guess, classify, addNew, addWords, learn, authorKey };
+  return { norm, compile, guess, classify, renew, learn, authorKey, tagsOf };
 })();
+
+// Hazır kategoriler. Kullanıcı hepsini arayüzden değiştirebilir.
+const DEFAULT_CATEGORIES = Object.entries(TAXONOMY).map(([id, [name, body]]) => {
+  const words = [], tags = [], split = s => s.split(",").map(w => w.trim()).filter(Boolean);
+  for (const line of body.trim().split("\n")) {
+    if (line[0] === "+") { words.push(...split(line.slice(1))); continue; }
+    const at = line.indexOf(":"), list = split(line.slice(at + 1));
+    tags.push({ name: line.slice(0, at), words: list.map(w => w.replace(/^~/, "")) });
+    words.push(...list.filter(w => w[0] !== "~"));
+  }
+  return { id, name, ...(id === "mekan" && { first: true }), keywords: [...new Set(words)], tags };
+});
+// Eski geniş kelime listelerinden, artık başka bir kategorinin olmayanlar da katılır.
+for (const c of DEFAULT_CATEGORIES) {
+  const inTopic = (o, w) => o.keywords.some(k => Cat.norm(k) === Cat.norm(w) || (Cat.norm(k).length >= 4 && !k.includes(" ") && Cat.norm(w).startsWith(Cat.norm(k))));
+  const more = [c.id, ...Object.keys(OLD_CATS).filter(k => OLD_CATS[k][0] === c.id)].map(k => EXTRA_WORDS[k] || "").join(", ").split(", ").filter(w => w && !c.keywords.includes(w) && !DEFAULT_CATEGORIES.some(o => o !== c && inTopic(o, w)));
+  c.more = more;
+}
+for (const c of DEFAULT_CATEGORIES) { c.keywords.push(...c.more); delete c.more; }

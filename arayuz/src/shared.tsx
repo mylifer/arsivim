@@ -3,7 +3,7 @@ import { Search, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { bare, corrected, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnFill, turnMind, turnShow, useArchive, type Item, type Nav } from "./archive"
+import { bare, corrected, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
@@ -13,7 +13,7 @@ import { toast } from "sonner"
 export const keepForToast = (e: Event & { detail?: { originalEvent?: Event } }) => {
   if ((e.detail?.originalEvent?.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault()
 }
-export const go = (nav: Nav) => { set({ nav, ...(nav.kind === "home" && { q: "", platform: "" as const, list: "" as const, year: 0 }), picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
+export const go = (nav: Nav) => { set({ nav, tag: "", ...(nav.kind === "home" && { q: "", platform: "" as const, list: "" as const, year: 0 }), picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
 
 /** Süzgeçlerden geçen gönderiler, açık bölümdekiler ve bölümlerin sayıları. */
 export function useLists() {
@@ -21,9 +21,9 @@ export function useLists() {
   const q = useDeferredValue(s.q)
   const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q, s.mean])
   const shown = useMemo(() => {
-    const list = base.filter(i => inNav(i, s.nav)), rank = meant(s, q)
+    const list = base.filter(i => inNav(i, s.nav) && (!s.tag || s.nav.kind !== "cat" || tagsOf(i).includes(s.tag))), rank = meant(s, q)
     return rank ? list.sort((a, b) => rank.get(b.id)! - rank.get(a.id)!) : sorted(list, s.sort)
-  }, [base, s.nav, s.sort, s.where])
+  }, [base, s.nav, s.tag, s.sort, s.where])
   const counts = useMemo(() => {
     const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
@@ -54,6 +54,24 @@ export function SearchBox({ className, placeholder }: { className?: string; plac
   )
 }
 
+/** Kategorinin altındaki konular: "Hepsi, Kedi 120, Köpek 80". Birine basınca yalnızca onlar kalır. */
+export function Topics({ base, className }: { base: Item[]; className?: string }) {
+  const { nav, tag, settings } = useArchive(), id = nav.kind === "cat" ? nav.id : ""
+  const list = useMemo(() => {
+    const n = new Map<string, number>()
+    if (id) for (const i of base) if (i.cat === id && !bare(i)) for (const t of tagsOf(i)) n.set(t, (n.get(t) || 0) + 1)
+    return [...n].sort((a, b) => b[1] - a[1]).slice(0, 24)
+  }, [base, id, settings])
+  if (!list.length && !tag) return null
+  const chip = "h-8 rounded-full px-3 font-medium"
+  const pick = (t: string) => { set({ tag: t, picked: new Set() }); document.getElementById("scroll")?.scrollTo(0, 0) }
+  return (
+    <div role="group" aria-label="Konular" className={cn("flex flex-wrap gap-1.5", className)}>
+      <Button size="sm" variant={tag ? "secondary" : "default"} aria-current={!tag} className={chip} onClick={() => pick("")}>Hepsi</Button>
+      {[...list, ...(tag && !list.some(x => x[0] === tag) ? [[tag, 0] as [string, number]] : [])].map(([t, n]) => <Button key={t} size="sm" variant={tag === t ? "default" : "secondary"} aria-current={tag === t} className={chip} onClick={() => pick(tag === t ? "" : t)}>{t}<span className="font-normal opacity-75">{num(n)}</span></Button>)}
+    </div>
+  )
+}
 export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
   const s = useArchive(), { nav, picked, q } = s, rank = meant(s)
   const fixed = useMemo(() => (q ? corrected(s) : ""), [q, s.items])

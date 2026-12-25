@@ -31,7 +31,9 @@ Kısayollar: `/` arama, sağ ve sol ok tuşları gönderiler arasında gezme, �
 
 Yazısı bir kategoriye açıkça uyan gönderi oraya kendiliğinden girer. İki kategori arasında kalanlar "Emin olamadıklarım" listesinde bekler: "Birlikte bakalım" önce çok gönderisi olan hesapları sorar ve tek cevapla hepsini yerleştirir, "Hepsi doğru" bir öbeği toptan onaylar.
 
-Arşivim, yerini senin belirlediğin gönderilerden öğrenir: sen düzelttikçe benzerlerini daha iyi yerleştirir. Öğrenme bütünüyle bilgisayarında olur, hiçbir yazı dışarı gönderilmez.
+Her kategorinin altında etiketler var: "Hayvanlar" altında "Kedi", "Köpek", "Kuş" gibi. Etiketler yazıdan kendiliğinden konur; kategori sayfasının üstünden birine basınca yalnızca o konu kalır. Yanlış etiketi gönderinin içinden silebilir, etiketlerin kelimelerini "Kategorileri düzenle"den değiştirebilirsin.
+
+Arşivim, yerini senin belirlediğin gönderilerden öğrenir: sen düzelttikçe benzerlerini daha iyi yerleştirir. Anlamına göre arama açıksa yapay zekânın okudukları da kategorileri bulmaya yardım eder. Öğrenme bütünüyle bilgisayarında olur, hiçbir yazı dışarı gönderilmez.
 
 ## Instagram beğenilerinin kategorileri
 

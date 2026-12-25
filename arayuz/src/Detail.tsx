@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { AT, body, colName, day, hasPic, lacksPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item } from "./archive"
+import { AT, body, colName, day, hasPic, lacksPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item, tagsOf, dropTag } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
 import { Elsewhere, Media, Thread, VideoRow } from "./Media"
@@ -106,10 +106,10 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
       <div>
         <Label>Etiketler</Label>
         <div className="flex flex-wrap gap-1.5">
-          {(i.tags || []).map(t => (
+          {tagsOf(i).map(t => (
             <span key={t} className="flex items-center gap-0.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium">
-              <button type="button" className="hover:underline" title="Bu etiketi ara" onClick={() => set({ q: "#" + t, nav: { kind: "all" } })}>{t}</button>
-              <Button variant="ghost" size="icon-xs" className="size-5" aria-label={t + " etiketini sil"} onClick={() => toggleIn([i], "tags", t, false)}><X /></Button>
+              <button type="button" className="hover:underline" title="Bu etiketi göster" onClick={() => (i.tags?.includes(t) || !i.cat ? set({ q: "#" + t, nav: { kind: "all" }, tag: "" }) : set({ nav: { kind: "cat", id: i.cat }, tag: t, open: null }))}>{t}</button>
+              <Button variant="ghost" size="icon-xs" className="size-5" aria-label={t + " etiketini sil"} onClick={() => dropTag(i, t)}><X /></Button>
             </span>
           ))}
           <form onSubmit={addTag} className="min-w-28 flex-1">
