@@ -35,6 +35,7 @@ const DB = (() => {
 
   // Dönen dizi: her kayıt için { id, isNew } (isNew: bu listede ilk kez görülüyor)
   async function upsert(batch, reorder) {
+    stale();
     const tx = (await open()).transaction("items", "readwrite");
     const finished = done(tx);
     const st = tx.objectStore("items");
@@ -54,10 +55,12 @@ const DB = (() => {
       out.push({ id: inc.id, isNew });
     }
     await finished;
+    stale();
     return out;
   }
 
   async function patch(ids, change) {
+    stale();
     const tx = (await open()).transaction("items", "readwrite");
     const finished = done(tx);
     const st = tx.objectStore("items");
@@ -66,25 +69,44 @@ const DB = (() => {
       if (it) st.put({ ...it, ...change });
     }
     await finished;
+    stale();
   }
 
   async function get(store, key) { return wrap((await open()).transaction(store).objectStore(store).get(key)); }
   async function put(store, key, val) {
+    if (store === "items") stale();
     const tx = (await open()).transaction(store, "readwrite");
     const finished = done(tx);
     if (store === "items") tx.objectStore(store).put(val); else tx.objectStore(store).put(val, key);
     await finished;
+    if (store === "items") stale();
   }
   async function putItems(items) {
+    stale();
     const tx = (await open()).transaction("items", "readwrite");
     const finished = done(tx);
     for (const it of items) tx.objectStore("items").put(it);
     await finished;
+    stale();
   }
   async function clear(store, key) {
+    if (store === "items") stale();
     const tx = (await open()).transaction(store, "readwrite"), finished = done(tx);
     if (key === undefined) tx.objectStore(store).clear(); else tx.objectStore(store).delete(key);
     await finished;
+    if (store === "items") stale();
+  }
+  /* Arka plandaki işler açılışta art arda arşivin tamamına bakar; büyük arşivde her okuma uygulamayı bir an durdurur.
+     Bu yüzden aynı kopyayı paylaşırlar. Buradan bir şey yazılınca ya da bir dakika geçince yeniden okunur. Yalnızca bakmak içindir. */
+  let copy = null, drop = 0;
+  const forget = () => { copy = null; clearTimeout(drop); };
+  // Uygulama penceresi de yazar: her yazma öteki tarafa haber verilir.
+  const wire = new BroadcastChannel("arsivim-yazildi");
+  wire.onmessage = forget;
+  const stale = () => { forget(); wire.postMessage(1); };
+  function glance() {
+    if (!copy) { const mine = copy = all(); mine.catch(forget); clearTimeout(drop); drop = setTimeout(forget, 60e3); }
+    return copy;
   }
   async function all() { return wrap((await open()).transaction("items").objectStore("items").getAll()); }
   async function keys(store) { return wrap((await open()).transaction(store).objectStore(store).getAllKeys()); }
@@ -94,5 +116,5 @@ const DB = (() => {
     const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
     return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
   }
-  return { upsert, patch, get, put, putItems, clear, all, keys, scans, merge };
+  return { upsert, patch, get, put, putItems, clear, all, keys, scans, merge, glance, forget };
 })();

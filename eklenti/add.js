@@ -100,6 +100,6 @@ browser.menus.onClicked.addListener(async (info, tab) => {
   // Sayfaya yazı koyulamıyorsa sonuç, araç çubuğundaki simgede görünür.
   inPage(tab.id, say, text).catch(() => {
     browser.browserAction.setBadgeText({ text: /eklendi|zaten/.test(text) ? "✓" : "!" });
-    setTimeout(() => browser.browserAction.setBadgeText({ text: "" }), 5000);
+    setTimeout(() => browser.browserAction.setBadgeText({ text: fresh.version ? "1" : "" }), 5000);
   });
 });

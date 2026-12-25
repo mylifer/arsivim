@@ -16,6 +16,7 @@ declare global {
   }
   type Learned = Map<string, { cat: string; p: number; sig: string }>
   const Cat: {
+    mark: string
     norm(s: string): string
     authorKey(i: Item): string
     renew(s: Settings, items: Item[]): Settings | null

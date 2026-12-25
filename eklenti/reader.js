@@ -40,7 +40,7 @@ async function readPics() {
       if (!(await settingsNow()).readPics || failed > 20) break;
       const big = new Set(await DB.keys("big")), small = new Set(await DB.keys("thumbs"));
       // YouTube kapakları okunmaz: başlığı zaten aranıyor. Büyük resimler sonradan gelirse bir kez daha okunur.
-      const list = (await DB.all()).filter(i => !i.hidden && i.platform !== "youtube" && (i.picRead || 0) < (big.has(i.id) ? 2 : 1) && (big.has(i.id) || small.has(i.id) || (i.platform === "x" && i.thumb && mayX && !i.gone)))
+      const list = (await DB.glance()).filter(i => !i.hidden && i.platform !== "youtube" && (i.picRead || 0) < (big.has(i.id) ? 2 : 1) && (big.has(i.id) || small.has(i.id) || (i.platform === "x" && i.thumb && mayX && !i.gone)))
         .sort((a, b) => b.order - a.order).slice(0, 100);
       if (!list.length) break;
       readerJob ||= await reader();

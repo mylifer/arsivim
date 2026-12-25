@@ -109,16 +109,24 @@ export function Posts({ items, scroller }: { items: Item[]; scroller: React.RefO
     },
   })
   const shown = v.getVirtualItems()
+  // Uzağa atlanınca liste, sayfanın gerçek yerini kaçırıp ekranı boş bırakabiliyor: atladıktan sonra birkaç kez denetlenir.
+  const settle = () => {
+    for (const ms of [50, 200, 500, 1000, 2000]) setTimeout(() => {
+      const el = scroller.current
+      if (el && Math.abs((v.scrollOffset ?? 0) - el.scrollTop) > 2) el.dispatchEvent(new Event("scroll"))
+    }, ms)
+  }
   /** Satır başka parçadaysa önce o parça açılır, sonra satıra gidilir. */
   const seek = (row: number, align: "start" | "end" | "auto") => {
     const p = Math.floor(row / PART)
+    settle()
     if (!flow || p * PART === from) return v.scrollToIndex(row - from, { align })
     heading.current = { row, align: align === "auto" ? "start" : align }
     setPart(p)
   }
   useLayoutEffect(() => {
     const h = heading.current
-    if (h && h.row >= from && h.row < from + rows.length) { heading.current = null; v.scrollToIndex(h.row - from, { align: h.align }) }
+    if (h && h.row >= from && h.row < from + rows.length) { heading.current = null; v.scrollToIndex(h.row - from, { align: h.align }); settle() }
   }, [from, rows])
   const first = shown.find(r => r.end - size.bar > (scroller.current?.scrollTop || 0) + 8)?.index ?? 0
   // Görünüm değişince okunan yerde kalınır.

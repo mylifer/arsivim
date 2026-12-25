@@ -33,7 +33,7 @@ async function fill() {
   let done = 0, told = 0, rest = FILL.rest, gap = FILL.gap;
   try {
     while ((await settingsNow()).fillOn && (await mayFill())) {
-      const all = await DB.all(), known = all.filter(i => i.platform === "x" && i.author && !i.gone && !i.hidden);
+      const all = await DB.glance(), known = all.filter(i => i.platform === "x" && i.author && !i.gone && !i.hidden);
       const queue = all.filter(Parse.needsFill).sort((a, b) => dear(b) - dear(a) || b.order - a.order).map(i => i.id);
       Object.assign(fillState, { on: true, left: queue.length, until: 0, error: "" });
       tellFill();

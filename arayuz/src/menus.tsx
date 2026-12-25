@@ -1,12 +1,12 @@
 import { useState } from "react"
-import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Newspaper, PanelLeft, Pencil, Plus, Settings, Smartphone, Trash2, X } from "lucide-react"
+import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Newspaper, PanelLeft, Pencil, Plus, RefreshCw, Settings, Smartphone, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { backup, colName, newCollection, num, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type Look, type State } from "./archive"
+import { backup, colName, newCollection, num, lookForUpdate, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type Look, type State } from "./archive"
 
 export function LookSwitch({ className }: { className?: string }) {
   const { look } = useArchive()
@@ -93,7 +93,7 @@ export function AppMenu({ children }: { children?: React.ReactNode }) {
         <DropdownMenuItem onSelect={() => set({ panel: "phone" })}><Smartphone />Telefona aktar</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => browser.runtime.sendMessage({ type: "ownWindow", on: !ownWindow })}><AppWindow />{ownWindow ? "Firefox sekmesinde aç" : "Ayrı pencerede aç"}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="font-normal text-muted-foreground">Sürüm {browser.runtime.getManifest().version}</DropdownMenuLabel>
+        <DropdownMenuItem id="lookUpdate" onSelect={lookForUpdate}><RefreshCw /><span className="flex-1">Yeni sürüm var mı?</span><span className="text-muted-foreground">Sürüm {browser.runtime.getManifest().version}</span></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

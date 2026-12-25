@@ -23,7 +23,7 @@ async function readDates() {
   };
   try {
     while (await on()) {
-      const queue = (await DB.all()).filter(Parse.needsDate).sort((a, b) => dear(b) - dear(a) || b.order - a.order);
+      const queue = (await DB.glance()).filter(Parse.needsDate).sort((a, b) => dear(b) - dear(a) || b.order - a.order);
       Object.assign(dateState, { on: true, left: queue.length, until: 0, error: "" });
       tellDates();
       if (!queue.length) break;

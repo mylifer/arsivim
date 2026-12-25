@@ -294,7 +294,7 @@ async function readDetails() {
       }
       if (!queue.length) {
         askedAgain = false;
-        queue = (await DB.all()).filter(i => Parse.needsDetail(i) && !odd.some(o => o.id === i.id)).sort((a, b) => b.order - a.order).slice(0, 200);
+        queue = (await DB.glance()).filter(i => Parse.needsDetail(i) && !odd.some(o => o.id === i.id)).sort((a, b) => b.order - a.order).slice(0, 200);
         if (!queue.length) {
           if (odd.length) {
             if (++lonely >= 3) await giveUp(); else { odd = []; await rest("unknown"); }
@@ -333,28 +333,10 @@ async function readDetails() {
 }
 readDetails();
 
-/* Yeni sürüm: süren taramayı kesmesin diye Firefox'un indirdiği güncelleme burada bekletilir.
-   Arayüz kapalıysa hemen, açıksa düğmeye basınca, hiçbiri olmazsa Firefox yeniden açılınca geçilir. */
-let newVersion = "";
-const scanning = () => running().length > 0;
-browser.runtime.onUpdateAvailable.addListener(d => {
-  newVersion = d.version;
-  if (!scanning() && !browser.extension.getViews({ type: "tab" }).length) return browser.runtime.reload();
-  browser.runtime.sendMessage({ type: "update" }).catch(() => {});
-});
-browser.runtime.onInstalled.addListener(async () => {
-  if (!(await DB.get("meta", "reopen"))) return;
-  await DB.put("meta", "reopen", false);
-  openApp();
-});
-
 browser.runtime.onMessage.addListener(async (m, sender) => {
-  if (m.type === "newVersion") return newVersion;
-  if (m.type === "applyUpdate") {
-    if (scanning()) return "scanning";
-    await DB.put("meta", "reopen", true);
-    return void browser.runtime.reload();
-  }
+  DB.forget(); // arayüz bir iş isteyince arşivin son hâline bakılır
+  if (m.type === "newVersion") return askNewest(m.now);
+  if (m.type === "applyUpdate") return applyUpdate();
   if (m.type === "details") { if ("paused" in m) await detailState({ paused: m.paused }); return void readDetails(); }
   if (m.type === "start") {
     if (m.auto) await DB.put("meta", "autoAt", Date.now());

@@ -5,8 +5,22 @@ const OLD_CATS = { papagan: ["hayvan", "Papağan"], yapayzeka: ["yazilim", "Yapa
 const Cat = (() => {
   const PSEUDO = 0.3, PRIOR = 1, DIM = 384, MIND = 1, L2 = 1e-3, POOL = 0.4, ENOUGH = 0.4, ALONE = 0.5, SHAKY = 0.35, MAYBE = 0.2;
   // Büyük/küçük harf ve Türkçe karakter farkını ortadan kaldırır: "Şarkı" = "sarki"
-  const norm = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const slow = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ");
+  // On binlerce gönderide bu iş açılışı uzatıyordu: her harfin karşılığı bir kez bulunur, sonra tablodan okunur.
+  const letters = [];
+  function norm(s) {
+    if (s.includes("Σ")) return slow(s).trim(); // küçüğü, kelimedeki yerine göre değişen tek harf
+    let out = "", gap = true;
+    for (let n = 0; n < s.length; n++) {
+      let c = s.charCodeAt(n);
+      if (c >= 0xd800 && c < 0xdc00 && (c = s.codePointAt(n)) > 0xffff) n++;
+      const r = letters[c] ??= slow(String.fromCodePoint(c));
+      if (r === " ") { if (!gap) { out += r; gap = true; } }
+      else if (r.length === 1) { out += r; gap = false; }
+      else for (const x of r) if (x !== " " || !gap) { out += x; gap = x === " "; }
+    }
+    return gap ? out.trimEnd() : out;
+  }
 
   // Reddit'te hesap yerine topluluk durur, adı konuyu da söyler: "r/AskHistorians" -> "Ask Historians"
   const nameOf = i => i.platform === "reddit" ? (i.author || "").slice(2).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ") : i.authorName || "";
@@ -22,7 +36,7 @@ const Cat = (() => {
     }
     const accounts = new Map();
     for (const [old, names] of Object.entries(KNOWN_ACCOUNTS)) for (const id of [OLD_CATS[old]?.[0] || old]) if (categories.some(c => c.id === id)) for (const n of names.split(", ")) if (!accounts.has(norm(n))) accounts.set(norm(n), id);
-    return { accounts, prefix, exact, phrases, order: categories.map(c => c.id), first: new Set(categories.filter(c => c.first).map(c => c.id)) };
+    return { accounts, longest: Math.max(0, ...[...prefix.keys()].map(k => k.length)), prefix, exact, phrases, seen: new Map(), order: categories.map(c => c.id), first: new Set(categories.filter(c => c.first).map(c => c.id)) };
   }
   // Adından konusu belli hesap ya da kanal ("TRT Spor", "… - Topic" ve "…VEVO" YouTube'un müzik kanallarıdır).
   function byName(rules, i) {
@@ -32,22 +46,29 @@ const Cat = (() => {
   }
   // Dönüş: { cat, words, sure, scores }. Bir kategori ötekilerden en az iki puan öndeyse tahmin güvenilirdir
   // (elle düzeltilmiş gönderilerde ölçüldü: önde olunca %93, kıl payı olunca %59 doğru).
+  const NONE = new Map();
   function match(rules, item) {
-    const text = " " + norm(`${item.text || ""} ${nameOf(item)}`.replace(/https?:\/\/\S+/g, " ")) + " ";
+    const all = `${item.text || ""} ${nameOf(item)}`, text = " " + norm(all.includes("http") ? all.replace(/https?:\/\/\S+/g, " ") : all) + " ";
     const hits = new Map();
     const hit = (id, raw, w) => { if (!hits.has(id)) hits.set(id, new Map()); hits.get(id).set(raw, w); };
     for (const w of new Set(text.split(" "))) {
       // Aynı kelime bir kategoriye bir puan verir: "maç" ve "maçı" listede ayrı ayrı olsa da.
-      const one = new Map();
-      for (const c of rules.exact.get(w) || []) one.set(c.id, c.raw);
-      for (let n = 4; n <= w.length; n++) for (const c of rules.prefix.get(w.slice(0, n)) || []) one.set(c.id, c.raw);
-      for (const [id, raw] of one) hit(id, raw, 1);
-      for (const [k, id, raw] of rules.phrases.get(w) || []) if (text.includes(k)) hit(id, raw, 2);
+      let one = rules.seen.get(w);
+      if (!one) {
+        one = new Map();
+        for (const c of rules.exact.get(w) || []) one.set(c.id, c.raw);
+        for (let n = 4, end = Math.min(w.length, rules.longest); n <= end; n++) for (const c of rules.prefix.get(w.slice(0, n)) || []) one.set(c.id, c.raw);
+        rules.seen.set(w, one = one.size ? one : NONE);
+      }
+      if (one.size) for (const [id, raw] of one) hit(id, raw, 1);
+      const list = rules.phrases.get(w);
+      if (list) for (const [k, id, raw] of list) if (text.includes(k)) hit(id, raw, 2);
     }
     return hits;
   }
   function guess(rules, item) {
     const hits = match(rules, item); // kategori -> eşleşen farklı kelimeler
+    if (!hits.size) return { cat: null, words: [], sure: false, scores: [] };
     let cat = null, top = 0, second = 0;
     // "first" kategorilerin kelimeleri çok özeldir ("çekildiği yer" gibi): iki puan, genel kelimelerin önüne geçer.
     for (const c of rules.first) {
@@ -309,7 +330,9 @@ const Cat = (() => {
     }
     return { ...settings, categories, authorRules, authorTags, loose, added: [...new Set([...(settings.added || []), "mekan", "bilgi1", "duzen3"])] };
   }
-  return { norm, compile, guess, classify, renew, learn, authorKey, tagsOf };
+  // Kelime tahmini yalnızca bu işlevlere ve kelime listesine bağlıdır: ikisi de değişmediyse saklanan tahminler geçerlidir.
+  const mark = [slow, norm, nameOf, compile, match, guess].join("");
+  return { mark, norm, compile, guess, classify, renew, learn, authorKey, tagsOf };
 })();
 
 // Hazır kategoriler. Kullanıcı hepsini arayüzden değiştirebilir.
@@ -325,8 +348,11 @@ const DEFAULT_CATEGORIES = Object.entries(TAXONOMY).map(([id, [name, body]]) => 
 });
 // Eski geniş kelime listelerinden, artık başka bir kategorinin olmayanlar da katılır.
 for (const c of DEFAULT_CATEGORIES) {
-  const inTopic = (o, w) => o.keywords.some(k => Cat.norm(k) === Cat.norm(w) || (Cat.norm(k).length >= 4 && !k.includes(" ") && Cat.norm(w).startsWith(Cat.norm(k))));
-  const more = [c.id, ...Object.keys(OLD_CATS).filter(k => OLD_CATS[k][0] === c.id)].map(k => EXTRA_WORDS[k] || "").join(", ").split(", ").filter(w => w && !c.keywords.includes(w) && !DEFAULT_CATEGORIES.some(o => o !== c && inTopic(o, w)));
+  c.all = new Set(c.keywords.map(Cat.norm)); c.heads = new Set(c.keywords.filter(k => !k.includes(" ")).map(Cat.norm).filter(k => k.length >= 4));
+}
+for (const c of DEFAULT_CATEGORIES) {
+  const inTopic = (o, w) => { for (let n = 4; n <= w.length; n++) if (o.heads.has(w.slice(0, n))) return true; return o.all.has(w); };
+  const more = [c.id, ...Object.keys(OLD_CATS).filter(k => OLD_CATS[k][0] === c.id)].map(k => EXTRA_WORDS[k] || "").join(", ").split(", ").filter(w => w && !c.keywords.includes(w) && !DEFAULT_CATEGORIES.some(o => o !== c && inTopic(o, Cat.norm(w))));
   c.more = more;
 }
-for (const c of DEFAULT_CATEGORIES) { c.keywords.push(...c.more); delete c.more; }
+for (const c of DEFAULT_CATEGORIES) { c.keywords.push(...c.more); delete c.more; delete c.all; delete c.heads; }

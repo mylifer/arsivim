@@ -50,7 +50,8 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   }
   useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); setAbout(false); return flush }, [i.id])
   useEffect(() => { const t = setTimeout(flush, 600); return () => clearTimeout(t) }, [note])
-  const near = useMemo(() => similar(i, 6), [i.id, s.items.length])
+  const [near, setNear] = useState<Item[]>([])
+  useEffect(() => { let on = true; setNear([]); similar(i, 6).then(l => { if (on) setNear(l) }); return () => { on = false } }, [i.id, s.items.length])
   const allTags = useMemo(() => [...new Set(s.items.flatMap(x => x.tags || []))].sort((a, b) => a.localeCompare(b, "tr")), [s.items])
   const head = title(i), text = body(i), long = text.length > head.length + 3 || head.length > 140
   const pic = hasPic(i, s.pics) || s.videos.has(i.id)

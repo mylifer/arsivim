@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 const NOTE = [
   "Personal add-on for a single user. It reads the user's own liked/saved lists on Instagram, X, YouTube and Reddit while the user scans them and stores the posts locally in IndexedDB. The archive is never sent to any server. All code is bundled.",
   "Everything below is off until the user turns it on or presses the button, uses optional permissions and sends no cookies unless stated.",
+  "Version check: hourly GET of this repository's latest release at api.github.com, no user data.",
   "Checking (Instagram embed page, YouTube and X oEmbed): whether a saved post still exists.",
   "Map: drawn from bundled data (arayuz/harita/veri.mjs), places matched locally. After Sokakları aç (also the optional websiteContent data permission), short place strings found in posts (street or building plus city, never the post) are looked up at OpenStreetMap Nominatim, under 1 per second and cached (finder.js); map tiles, fonts and styles come from tiles.openfreemap.org via the unmodified maplibre-gl 6 npm package (ui/harita).",
   "Categories: a small linear model trained and stored locally on the user's own sorted posts (categories.js).",
@@ -52,6 +53,9 @@ const deadline = Date.now() + WAIT_MINUTES * 60000;
 let sent = await api("GET", versionPath);
 if (!sent) {
   rmSync("eklenti.zip", { force: true });
+  // Arka plan dosyaları aynı alanı paylaşır: iki dosyada aynı ad varsa biri sessizce hiç çalışmaz. Gönderilmeden yakalanır.
+  const { background } = JSON.parse(readFileSync("eklenti/manifest.json", "utf8"));
+  execFileSync("node", ["--check", "-"], { input: background.scripts.map(f => readFileSync("eklenti/" + f, "utf8")).join("\n;\n") });
   execFileSync("zip", ["-qr", "../eklenti.zip", ".", "-x", ".*"], { cwd: "eklenti" });
   const form = new FormData();
   form.set("channel", "unlisted");

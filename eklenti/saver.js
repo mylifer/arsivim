@@ -77,7 +77,7 @@ async function saveLane(platform) {
       const s = await settingsNow();
       if (!s.bigPics || s.bigPics === "off" || fails >= SAVE.fails || !(await roomLeft())) break;
       const have = new Set(await DB.keys("big")), wants = i => s.bigPics === "all" || dear(i);
-      const list = (await DB.all()).filter(i => i.platform === platform && !i.hidden && wants(i) && (!have.has(i.id) || (platform === "youtube" && i.desc === undefined)) && !i.gone)
+      const list = (await DB.glance()).filter(i => i.platform === platform && !i.hidden && wants(i) && (!have.has(i.id) || (platform === "youtube" && i.desc === undefined)) && !i.gone)
         .sort((a, b) => dear(b) - dear(a) || b.order - a.order).slice(0, 100);
       if (!list.length) break;
       for (const i of list) {
@@ -220,7 +220,7 @@ async function favVideos() {
   try {
     const have = new Set(await DB.keys("video"));
     let fails = 0;
-    for (const i of (await DB.all()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && i.platform !== "web" && i.platform !== "reddit" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
+    for (const i of (await DB.glance()).filter(i => i.fav && !i.hidden && !i.gone && i.kind === "video" && i.platform !== "youtube" && i.platform !== "web" && i.platform !== "reddit" && !have.has(i.id) && Date.now() - (i.videoTry || 0) > 30 * DAY)) {
       if (!(await settingsNow()).favVideo || fails >= 5) break;
       const r = await saveVideo(i.id, true);
       if (r.ok) fails = 0; else { fails++; await DB.patch([i.id], { videoTry: Date.now() }); }

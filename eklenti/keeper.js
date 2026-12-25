@@ -82,7 +82,7 @@ async function watch() {
         const l = lane[p] ||= { queue: null, alive: false, waiting: [], until: 0, odd: 0 };
         if (Date.now() < l.until) continue;
         if (!l.queue?.length) {
-          const due = (await DB.all()).filter(i => i.platform === p && !i.hidden && Date.now() - (i.checked || 0) > (i.gone ? WATCH.back : WATCH.again) && !l.waiting.includes(i.id));
+          const due = (await DB.glance()).filter(i => i.platform === p && !i.hidden && Date.now() - (i.checked || 0) > (i.gone ? WATCH.back : WATCH.again) && !l.waiting.includes(i.id));
           // Karışık sıra: aynı hesabın art arda silinmiş gönderileri site arızası gibi görünmesin.
           l.queue = due.map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).slice(0, 300).map(x => x[1]);
           if (!l.queue.length) { l.until = Date.now() + WATCH.rest; continue; }
@@ -119,7 +119,7 @@ async function copyPics() {
   try {
     let fails = 0, done = 0;
     const have = new Set(await DB.keys("thumbs"));
-    for (const i of await DB.all()) {
+    for (const i of await DB.glance()) {
       if (i.platform === "instagram" || i.platform === "reddit" || !i.thumb || i.hidden || have.has(i.id)) continue;
       if (!(await settingsNow()).watchOn || fails >= 10) break;
       try {

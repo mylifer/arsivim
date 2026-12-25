@@ -38,7 +38,7 @@ export type State = {
   ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; spot: Fill; mind: Mind
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
-  reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
+  reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: { version: string; ready: boolean; failed?: boolean }; ownWindow: boolean
   look: Look; nav: Nav; /** Açık kategoride seçilen etiket */ tag: string; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
   open: string | null; picked: Set<string>; panel: Panel
@@ -54,7 +54,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
-  reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
+  reading: null, newVersion: { version: "", ready: false }, ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
@@ -68,7 +68,35 @@ const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f
 export const useArchive = () => useSyncExternalStore(subscribe, now)
 
 /* ---------- Yükleme ---------- */
-let guesses = new Map<string, unknown>()
+type Guess = { cat: string | null; words: string[]; sure: boolean; first?: boolean; scores: [string, number][]; sig: string }
+let guesses = new Map<string, Guess>()
+/* On binlerce gönderinin kelime tahmini saniyeler sürer; açılışta beklenmesin diye tek bir yazı olarak saklanır. */
+let kept = { key: "", n: 0 }
+const guessKey = (s: Settings) => hash(Cat.mark + JSON.stringify(s.categories.map(c => [c.id, c.first, c.keywords])))
+function recall(text: string) {
+  const m = new Map<string, Guess>()
+  for (const line of text.split("\u0003")) {
+    const [id, sig, cat, how, words, scores] = line.split("\u0001")
+    m.set(id, { cat: cat || null, words: words ? words.split("\u0002") : [], sure: how[0] === "1", ...(how[1] === "1" && { first: true }), scores: scores ? scores.split("\u0002").map(x => { const at = x.lastIndexOf(":"); return [x.slice(0, at), +x.slice(at + 1)] }) : [], sig })
+  }
+  return m
+}
+async function keepGuesses() {
+  const key = guessKey(state.settings), cache = guesses
+  if (key === kept.key && cache.size - kept.n < 200) return
+  const lines = await pieces((function* () {
+    const out: string[] = []
+    let n = 0
+    for (const [id, g] of cache) {
+      if (++n % 500 === 0) yield
+      if (!/[\u0001-\u0003]/.test(g.sig)) out.push([id, g.sig, g.cat || "", `${+g.sure}${+!!g.first}`, g.words.join("\u0002"), g.scores.map(x => x.join(":")).join("\u0002")].join("\u0001"))
+    }
+    return out
+  })())
+  if (cache !== guesses || !lines.length) return
+  await DB.put("meta", "guesses", { key, text: lines.join("\u0003") })
+  kept = { key, n: cache.size }
+}
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
   const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
@@ -79,11 +107,15 @@ export function hay(i: Item) {
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
 let learned: Learned | null = null, learnedKey = "", model: { predict(items: Item[]): Generator<void, Learned> } | null = null, modelKey = "", learning = false, more = false, before = -1
 const hash = (s: string) => { let h = 5381; for (let n = 0; n < s.length; n++) h = ((h << 5) + h + s.charCodeAt(n)) | 0; return h.toString(36) }
+// Firefox, arkada kalan sekmede zamanlayıcıları saniyede bire düşürür: orada iletiyle beklenir, yoksa iş saatler sürer.
+const door = new MessageChannel(), waiting: (() => void)[] = []
+door.port1.onmessage = () => waiting.shift()?.()
+const breath = () => new Promise<void>(ok => { if (document.hidden) { waiting.push(ok); door.port2.postMessage(0) } else setTimeout(ok) })
 async function pieces<T>(g: Generator<void, T>): Promise<T> {
   for (;;) {
     const end = performance.now() + 10
     do { const r = g.next(); if (r.done) return r.value } while (performance.now() < end)
-    await new Promise(ok => setTimeout(ok))
+    await breath()
   }
 }
 // Yapay zekânın okuduğu gönderiler: her biri 384 sayı. Aynı gönderi yeniden okunduysa sonuncusu geçerlidir.
@@ -132,11 +164,12 @@ async function tidy(all: Item[]) {
   for (let n = 0; n < hit.length; n += 1000) await DB.putItems(hit.slice(n, n + 1000))
 }
 export async function load() {
-  const [saved, old, all, keys, videos, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), DB.all(), DB.keys("thumbs"), DB.keys("video"), DB.scans()])
+  const [saved, old, was, all, keys, videos, scans] = await Promise.all([DB.get("meta", "settings"), learned ? null : DB.get("meta", "learned"), guesses.size ? null : DB.get("meta", "guesses"), DB.all(), DB.keys("thumbs"), DB.keys("video"), DB.scans()])
   await tidy(all)
   let settings = defaults(saved)
   const items = all.filter(i => !i.hidden)
   for (const i of items) if (!i.date && i.platform === "instagram") i.date = Parse.igDate(i.id.slice(10))
+  if (was && was.key === guessKey(settings)) { guesses = recall(was.text); kept = { key: was.key, n: guesses.size } }
   if (old?.map) { learned = old.map; learnedKey = old.key }
   const renewed = all.length ? Cat.renew(settings, items) : null
   if (renewed) {
@@ -146,10 +179,11 @@ export async function load() {
   }
   set({ ready: true, settings, items: Cat.classify(settings, items, guesses, learned), pics: new Set(keys), videos: new Set(videos), scans })
   if (state.atlas) locate()
-  learn()
+  loadReading(all)
+  learn().then(warm)
 }
-export async function loadReading() {
-  const [st = {}, all] = await Promise.all([DB.get("meta", "details"), DB.all()])
+export async function loadReading(known?: Item[]) {
+  const [st = {}, all] = await Promise.all([DB.get("meta", "details"), known || DB.all()])
   const left = all.filter(Parse.needsDetail).length
   set({ reading: left ? { ...st, left } : null })
 }
@@ -167,7 +201,11 @@ export async function patch(ids: string[], change: Partial<Item>) {
   const hit = new Set(ids)
   await DB.patch(ids, change)
   const items = state.items.map(i => (hit.has(i.id) ? { ...i, ...change } : i))
-  if ("manualCat" in change) reclassify(items)
+  // Öğrenilmiş sonuç varken her gönderinin yeri kendi başına belli olur: yalnızca değişenlere bakılır.
+  if ("manualCat" in change && learned) {
+    const next = new Map(Cat.classify(state.settings, items.filter(i => hit.has(i.id)), guesses, learned).map(i => [i.id, i]))
+    set({ items: items.map(i => next.get(i.id) || i) })
+  } else if ("manualCat" in change) reclassify(items)
   else set({ items })
   if (change.fav || change.note) browser.runtime.sendMessage({ type: "keepMedia" }).catch(() => {})
 }
@@ -517,26 +555,55 @@ export function whyText(i: Item) {
 }
 
 /* ---------- Benzer gönderiler: ortak ve seyrek kelimelere göre ---------- */
-let index: { items: Item[]; posts: Map<string, number[]>; words: string[][]; size: number[] } | null = null
-const stems = (i: Item) => [...new Set(Cat.norm(`${i.text} ${(i.tags || []).join(" ")}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 3).map(w => w.slice(0, 6)))]
-export function similar(item: Item, count = 6) {
-  // Dizin pahalı olduğu için yalnızca gönderi sayısı değişince yenilenir.
-  if (index?.items.length !== state.items.length) {
-    const words = state.items.map(stems), posts = new Map<string, number[]>()
-    words.forEach((ws, n) => { for (const w of ws) posts.has(w) ? posts.get(w)!.push(n) : posts.set(w, [n]) })
-    const idf = (w: string) => Math.log(words.length / posts.get(w)!.length)
-    index = { items: state.items, posts, words, size: words.map(ws => Math.sqrt(ws.reduce((a, w) => a + idf(w) ** 2, 0)) || 1) }
-  }
-  const { items, posts, size } = index, scores = new Map<number, number>()
-  const mine = stems(item).filter(w => (posts.get(w)?.length || 0) > 1 && posts.get(w)!.length < items.length * 0.1)
+type Index = { n: number; ids: string[]; at: Map<string, number>; posts: Map<string, number[]>; size: number[] }
+let index: Index | null = null, building: Promise<Index> | null = null
+const stems = (i: Item) => { const t = `${i.text} ${(i.tags || []).join(" ")}`; return [...new Set(Cat.norm(t.includes("http") ? t.replace(/https?:\/\/\S+/g, " ") : t).split(" ").filter(w => w.length > 3).map(w => w.slice(0, 6)))] }
+/** Dizin pahalıdır: gönderi sayısı değişince, arayüz donmasın diye parça parça kurulur. */
+function indexed(): Promise<Index> {
+  const { items } = state
+  if (index?.n === items.length) return Promise.resolve(index)
+  return building ||= pieces((function* () {
+    const words: string[][] = [], posts = new Map<string, number[]>(), at = new Map<string, number>()
+    let n = 0
+    for (const i of items) {
+      const ws = stems(i)
+      words.push(ws); at.set(i.id, n)
+      for (const w of ws) { const p = posts.get(w); if (p) p.push(n); else posts.set(w, [n]) }
+      if (++n % 50 === 0) yield
+    }
+    const size: number[] = []
+    for (const ws of words) {
+      let a = 0
+      for (const w of ws) a += Math.log(words.length / posts.get(w)!.length) ** 2
+      if (size.push(Math.sqrt(a) || 1) % 200 === 0) yield
+    }
+    return (index = { n: items.length, ids: items.map(i => i.id), at, posts, size })
+  })()).finally(() => { building = null })
+}
+export async function similar(item: Item, count = 6) {
+  const { n: total, ids, at, posts, size } = await indexed(), scores = new Map<number, number>()
+  const mine = stems(item).filter(w => (posts.get(w)?.length || 0) > 1 && posts.get(w)!.length < total * 0.1)
   for (const w of mine) {
-    const p = posts.get(w)!, v = Math.log(items.length / p.length) ** 2
+    const p = posts.get(w)!, v = Math.log(total / p.length) ** 2
     for (const n of p) scores.set(n, (scores.get(n) || 0) + v)
   }
-  const at = items.findIndex(i => i.id === item.id), own = size[at] || 1
-  const byId = new Map(state.items.map(i => [i.id, i]))
-  return [...scores].filter(([n]) => n !== at).map(([n, v]) => [n, v / (size[n] * own)] as const).filter(([, v]) => v > 0.12)
-    .sort((a, b) => b[1] - a[1]).slice(0, count).map(([n]) => byId.get(items[n].id)).filter(i => !!i)
+  const me = at.get(item.id) ?? -1, own = size[me] || 1
+  const best = [...scores].filter(([n]) => n !== me).map(([n, v]) => [n, v / (size[n] * own)] as const).filter(([, v]) => v > 0.12)
+    .sort((a, b) => b[1] - a[1]).slice(0, count).map(([n]) => ids[n]), found = new Map<string, Item>()
+  for (const i of state.items) if (best.includes(i.id)) found.set(i.id, i)
+  return best.map(id => found.get(id)).filter(i => !!i)
+}
+/** Açılıştan sonra boş anlarda arama, etiketler ve benzer gönderiler hazırlanır ki ilk kullanımda beklenmesin. */
+let warming = false
+async function warm() {
+  if (warming) return
+  warming = true
+  try {
+    await new Promise(ok => setTimeout(ok, 1000))
+    await keepGuesses()
+    await pieces((function* () { let n = 0; for (const i of state.items) { hay(i); tagsOf(i); if (++n % 50 === 0) yield } })())
+    await indexed()
+  } finally { warming = false }
 }
 
 /* ---------- Geçmişte bugün ---------- */
@@ -624,7 +691,7 @@ async function refresh() {
   if (document.hidden) { dirty = true; return } // Tarama sekmesi öndeyken liste boşuna yenilenmez.
   dirty = false
   const t = performance.now()
-  await load(); await loadReading()
+  await load()
   cost = performance.now() - t
 }
 let cost = 0
@@ -662,7 +729,19 @@ export function fillText(f: Fill) {
   const mins = (f.left * 1.4) / 60
   return `Eski tweet’lerin hesapları alınıyor: ${num(f.left)} tweet kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
 }
-export const checkUpdate = async () => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion" }) })
+export const checkUpdate = async (now = false) => set({ newVersion: await browser.runtime.sendMessage({ type: "newVersion", now }) })
+export async function applyUpdate() {
+  const r = await browser.runtime.sendMessage({ type: "applyUpdate" })
+  if (!r) return
+  if (r === "scanning") return void toast("Tarama sürüyor. Bitince yeniden dene.")
+  location.assign(r) // bu bir eklenti dosyası: sayfa yerinde kalır, Firefox sorar
+  toast("Firefox iki kez soracak, ikisini de onayla. Arşivim yeni sürümle kendiliğinden açılır.", { duration: 20000 })
+}
+/** Menüdeki sürüm satırından elle bakılır. */
+export async function lookForUpdate() {
+  await checkUpdate(true)
+  toast(state.newVersion.version ? `Arşivim ${state.newVersion.version} hazır. Üstteki “Güncelle”ye bas.` : state.newVersion.failed ? "Şu an bakılamadı. İnternet bağlantını denetle, biraz sonra yeniden dene." : "En yeni sürümü kullanıyorsun.")
+}
 export function start() {
   browser.runtime.onMessage.addListener((m: any) => {
     if (m.type === "changed") later()
@@ -684,12 +763,12 @@ export function start() {
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
-    askFill(); askDates()
+    askFill(); askDates(); checkUpdate()
     askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askDates(); askMind(); askLive().then(autoUpdate) })
+  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askMind(); askLive().then(autoUpdate) })
 }

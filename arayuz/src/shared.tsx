@@ -3,7 +3,7 @@ import { Search, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
+import { applyUpdate, bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions, LayoutSwitch } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
@@ -21,6 +21,7 @@ export function useLists() {
   const q = useDeferredValue(s.q)
   const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q, s.mean])
   const shown = useMemo(() => {
+    if (s.nav.kind === "home") return base
     const list = base.filter(i => inNav(i, s.nav) && (!s.tag || s.nav.kind !== "cat" || tagsOf(i).includes(s.tag))), rank = meant(s, q)
     return rank ? list.sort((a, b) => rank.get(b.id)! - rank.get(a.id)!) : sorted(list, s.sort)
   }, [base, s.nav, s.tag, s.sort, s.where])
@@ -136,7 +137,7 @@ export function Notices({ className }: { className?: string }) {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking && !askDates && !busyDates) return null
+  if (!r && !newVersion.version && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking && !askDates && !busyDates) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -146,8 +147,8 @@ export function Notices({ className }: { className?: string }) {
   }
   return (
     <div className={cn("grid gap-2", className)}>
-      {newVersion && <div className={box}><span className="flex-1">Arşivim {newVersion} hazır. Arşivin olduğu gibi kalır.</span>
-        <Button size="sm" id="updateBtn" onClick={async () => { if ((await browser.runtime.sendMessage({ type: "applyUpdate" })) === "scanning") toast("Tarama sürüyor. Bitince yeniden dene.") }}>Şimdi geç</Button></div>}
+      {newVersion.version && <div className={box}><span className="flex-1">Arşivim’in yeni sürümü çıktı: {newVersion.version}. Arşivin olduğu gibi kalır.</span>
+        <Button size="sm" id="updateBtn" onClick={applyUpdate}>Güncelle</Button></div>}
       {ask && <div className={box}><span className="min-w-60 flex-1">X’ten gelen {num(missing)} eski beğeninin kime ait olduğu bilinmiyor. Arşivim hesap adlarını arka planda X’ten alabilir, kategoriler de buna göre düzelir. X’e yalnızca tweet numaraları gider, hesabın gitmez.</span>
         <Button size="sm" id="fillYes" onClick={() => turnFill(true)}>Tamamla</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ fillOn: false })}>Şimdi değil</Button></div>}

@@ -10,7 +10,7 @@ Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek
 
 ## Güncellemeler
 
-Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arşivim açıksa üstte "hazır" yazısı çıkar: "Şimdi geç"e bas ya da bekle, Firefox'u bir sonraki açışında geçer. Süren bir tarama kesilmez.
+Arşivim saatte bir ve her açılışta yeni sürüm var mı diye GitHub'daki sürüm sayfasına bakar, oraya senin hakkında bir şey göndermez. Yenisi çıkınca üstte bir satır, araç çubuğundaki simgede de "1" görünür. "Güncelle"ye bas ve Firefox'un iki sorusunu onayla: Arşivim yeni sürümle kendiliğinden açılır. Elle bakmak için sağ üstteki menüde "Yeni sürüm var mı?" durur. Hiçbir şey yapmazsan Firefox da günde bir kez kadar kendiliğinden günceller. Süren bir tarama kesilmez.
 
 ## Kullan
 
