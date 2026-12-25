@@ -162,7 +162,7 @@ export function Posts({ items, scroller }: { items: Item[]; scroller: React.RefO
     const onKey = (e: KeyboardEvent) => {
       const side = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0, up = split ? (e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0) : 0
       if ((!side && !up) || (!now().open && !split) || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      if ((e.target as Element).closest?.("input, textarea, select, [role=menu], [role=combobox], [role=listbox], [role=radio], [role=dialog]:not([data-detail])")) return
+      if ((e.target as Element).closest?.("input, textarea, select, video, [role=menu], [role=combobox], [role=listbox], [role=radio], [role=dialog]:not([data-detail])")) return
       if (up && (e.target as Element).closest?.("[data-pane]")) return
       e.preventDefault()
       nav.step!((side || up) as 1 | -1)

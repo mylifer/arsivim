@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "description": "Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
@@ -36,6 +36,7 @@
     "https://i.ytimg.com/*",
     "https://cdn.syndication.twimg.com/*",
     "https://platform.twitter.com/*",
+    "https://www.youtube-nocookie.com/*",
     "https://video.twimg.com/*",
     "https://www.reddit.com/*",
     "https://*.redd.it/*",

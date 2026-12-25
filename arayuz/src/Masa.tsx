@@ -57,7 +57,7 @@ export function Masa() {
     walk.step = d => { const next = row.current[row.current.indexOf(s.open!) + d]; if (next) set({ open: next }) }
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey) return
-      if ((e.target as Element).closest?.("input, textarea, [role=menu], [role=combobox], [role=listbox], [role=dialog]:not([data-detail])")) return
+      if ((e.target as Element).closest?.("input, textarea, video, [role=menu], [role=combobox], [role=listbox], [role=dialog]:not([data-detail])")) return
       e.preventDefault()
       walk.step?.(e.key === "ArrowRight" ? 1 : -1)
     }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { AT, body, colName, day, hasPic, lacksPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item, tagsOf, dropTag } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
-import { Elsewhere, Media, Thread, VideoRow } from "./Media"
+import { Elsewhere, Media, plays, Thread, VideoRow } from "./Media"
 import { FromX } from "./FromX"
 import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
@@ -59,6 +59,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   const fromX = useRef("")
   if (!pic && lacksPic(i)) fromX.current = i.id
   const live = fromX.current === i.id && !i.gone
+  const media = !live && (pic || plays(i))
   const recipe = recipeOf(i)
   const addTag = (e: React.FormEvent) => {
     e.preventDefault()
@@ -69,7 +70,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   const info = (
     <div className={cn("flex flex-col gap-4", wide && "min-h-0 overflow-y-auto p-6 pt-14")}>
       {live && !wide && <div className="h-105 overflow-hidden rounded-xl border"><FromX item={i} /></div>}
-      {pic && !live && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : pane ? "h-[min(56vh,560px)] bg-muted" : "h-75")}><Media item={i} className={pane ? "object-contain" : undefined} /></div>}
+      {media && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : pane ? "h-[min(56vh,560px)] bg-muted" : "h-75")}><Media item={i} className={pane ? "object-contain" : undefined} /></div>}
       <div>
         <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
         {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}
@@ -135,9 +136,9 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   )
   if (!wide) return info
   return (
-    <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", (pic || live) && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
+    <div className={cn("grid max-h-[calc(100vh-4rem)] overflow-y-auto md:overflow-hidden", (media || live) && "md:h-[min(700px,calc(100vh-4rem))] md:grid-cols-[minmax(0,1fr)_370px]")}>
       {live && <div className="h-[60vh] bg-muted md:h-full md:min-h-0"><FromX item={i} /></div>}
-      {pic && !live && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Media item={i} className="bg-transparent object-contain" /></div>}
+      {media && <div className="relative h-[45vh] bg-[#161816] md:h-full"><Media item={i} className="bg-transparent object-contain" /></div>}
       {info}
     </div>
   )

@@ -1,17 +1,80 @@
-import { useEffect, useState } from "react"
-import { ListTree, ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, Search, Trash2, Video } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ListTree, ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, Play, Search, Trash2, Video } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { load, now, set, title, useArchive, who, type Item } from "./archive"
+import { hasPic, load, now, set, title, useArchive, who, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
+
+const VIDEO_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"]
+/** Arşive indirilmeden, kendi sitesinden oynatılabilecek video. Reddit'in videoları ses ve görüntüyü ayrı verir, burada oynamaz. */
+export const plays = (i: Item) => !i.gone && (i.platform === "youtube" || (i.kind === "video" && (i.platform === "x" || i.platform === "instagram")))
+// Bulunan adresler Arşivim açık kaldıkça yeniden sorulmaz.
+const known = new Map<string, string>()
+
+/** Yalnızca ▶'ya basılınca kurulur. YouTube kendi oynatıcısının çerezsiz adresinde, ötekiler Firefox'un oynatıcısında açılır. */
+function Player({ item: i }: { item: Item }) {
+  const [url, setUrl] = useState(""), [error, setError] = useState(""), [round, setRound] = useState(0)
+  const at = useRef<{ on: boolean; fresh: boolean; blob: string }>({ on: true, fresh: false, blob: "" })
+  const yt = i.platform === "youtube"
+  const ask = async (fresh: boolean) => {
+    const me = at.current
+    me.fresh = fresh
+    const old = fresh ? "" : known.get(i.id)
+    const r = old ? { url: old } : await browser.runtime.sendMessage({ type: "playVideo", id: i.id, fresh }).catch(() => null)
+    if (!me.on) return
+    if (r?.url) { known.set(i.id, r.url); setUrl(r.url) } else setError(r?.error || "Video alınamadı. Biraz sonra yeniden dene.")
+  }
+  useEffect(() => {
+    at.current = { on: true, fresh: false, blob: "" }
+    const me = at.current
+    setUrl(""); setError("")
+    if (!yt) ask(false)
+    return () => { me.on = false; if (me.blob) URL.revokeObjectURL(me.blob) }
+  }, [i.id, round])
+  // Site doğrudan oynatmaya izin vermezse video geçici olarak belleğe alınır; adresin süresi dolmuşsa yenisi sorulur.
+  async function failed() {
+    const me = at.current, bad = url
+    if (bad.startsWith("blob:")) return setError("Firefox bu videoyu oynatamadı.")
+    setUrl("")
+    try {
+      const r = await fetch(bad, { credentials: "omit" })
+      if (!r.ok || Number(r.headers.get("content-length")) > 600e6) throw new Error("HTTP " + r.status)
+      const b = await r.blob()
+      if (!me.on) return
+      me.blob = URL.createObjectURL(b)
+      setUrl(me.blob)
+    } catch {
+      if (!me.on) return
+      known.delete(i.id)
+      if (me.fresh) setError("Video açılmadı. İnternetin kesik değilse gönderi silinmiş ya da gizlenmiş olabilir.")
+      else ask(true)
+    }
+  }
+  if (yt) return <iframe key={i.id} data-player title={title(i)} className="block size-full border-0 bg-black" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.id.slice(8))}?autoplay=1&playsinline=1&rel=0&hl=tr`} />
+  if (error) return (
+    <div role="alert" className="grid size-full place-items-center bg-black p-6 text-center text-white">
+      <div className="max-w-80 text-sm"><p className="mb-4">{error}</p><Button size="sm" variant="secondary" onClick={() => setRound(round + 1)}>Yeniden dene</Button></div>
+    </div>
+  )
+  if (!url) return <div role="status" className="grid size-full place-items-center bg-black text-white"><span className="flex items-center gap-2 text-sm"><LoaderCircle className="size-5 animate-spin" aria-hidden />Video açılıyor…</span></div>
+  return <video key={url} data-player src={url} controls autoPlay playsInline onError={failed} className="block size-full bg-black object-contain" />
+}
 
 /** Gönderinin resmi, varsa saklanan bütün büyük resimleri ya da saklanan videosu. */
 export function Media({ item: i, className }: { item: Item; className?: string }) {
-  const { videos } = useArchive(), kept = videos.has(i.id)
+  const { videos, pics } = useArchive(), kept = videos.has(i.id)
   const [urls, setUrls] = useState<{ id: string; pics: string[]; video: string }>({ id: "", pics: [], video: "" })
   const [at, setAt] = useState(0)
+  const [playing, setPlaying] = useState("")
+  async function play() {
+    // İzin penceresi yalnızca doğrudan tıklamayla açılabilir. Adresi bilinen video için izin gerekmez.
+    const need = i.platform === "youtube" ? ["https://www.youtube-nocookie.com/*"] : i.platform === "x" && !i.video && !known.has(i.id) ? VIDEO_HOSTS : null
+    if (need && !(await browser.permissions.request({ origins: need }))) return void toast("İzin verilmediği için video açılamadı.")
+    setPlaying(i.id)
+  }
+  useEffect(() => setPlaying(""), [i.id])
   useEffect(() => {
     let on = true, made: string[] = []
     const url = (b: Blob) => { const u = URL.createObjectURL(b); made.push(u); return u }
@@ -21,17 +84,24 @@ export function Media({ item: i, className }: { item: Item; className?: string }
   }, [i.id, kept])
   const mine = urls.id === i.id, n = mine ? urls.pics.length : 0
   if (mine && urls.video) return <video key={urls.video} src={urls.video} controls playsInline poster={urls.pics[0]} className={cn("size-full bg-black object-contain", className)} />
-  if (!n) return <><Pic item={i} large className={className} /><VideoMark item={i} /></>
+  if (playing === i.id) return <Player item={i} />
+  const mark = plays(i) ? (
+    <button type="button" aria-label="Videoyu oynat" onClick={play} className="group/oynat absolute inset-0 grid place-items-center outline-none">
+      <span className="grid size-16 place-items-center rounded-full bg-black/65 text-white shadow-lg transition-transform group-hover/oynat:scale-110 group-focus-visible/oynat:ring-3 group-focus-visible/oynat:ring-ring"><Play className="ml-1 size-7 fill-current" aria-hidden /></span>
+    </button>
+  ) : <VideoMark item={i} />
+  if (!n) return <>{plays(i) && !hasPic(i, pics) ? <span className="block size-full bg-[#161816]" /> : <Pic item={i} large className={className} />}{mark}</>
   return (
     <>
       <img src={urls.pics[Math.min(at, n - 1)]} alt="" className={cn("block size-full bg-muted object-cover", className)} />
-      {n > 1 ? (
+      {(n < 2 || plays(i)) && mark}
+      {n > 1 && (
         <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 text-sm font-semibold">
           <Button size="icon-sm" variant="secondary" className="rounded-full shadow" aria-label="Önceki resim" disabled={!at} onClick={() => setAt(at - 1)}><ChevronLeft /></Button>
           <span className="rounded-full bg-black/65 px-2.5 py-1 text-white tabular-nums">{at + 1} / {n}</span>
           <Button size="icon-sm" variant="secondary" className="rounded-full shadow" aria-label="Sonraki resim" disabled={at >= n - 1} onClick={() => setAt(at + 1)}><ChevronRight /></Button>
         </div>
-      ) : <VideoMark item={i} />}
+      )}
     </>
   )
 }
@@ -44,7 +114,7 @@ export function VideoRow({ item: i }: { item: Item }) {
   if (i.platform === "youtube" || i.platform === "web" || i.platform === "reddit" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
   async function save() {
     // İzin penceresi yalnızca doğrudan tıklamayla açılabilir.
-    if (i.platform === "x" && !(await browser.permissions.request({ origins: ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"] }))) return void toast("İzin verilmediği için video alınamadı.")
+    if (i.platform === "x" && !(await browser.permissions.request({ origins: VIDEO_HOSTS }))) return void toast("İzin verilmediği için video alınamadı.")
     working.add(i.id); redraw(n => n + 1)
     const r = await browser.runtime.sendMessage({ type: "saveVideo", id: i.id }).catch(() => null)
     working.delete(i.id)

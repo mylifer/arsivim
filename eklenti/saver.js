@@ -190,6 +190,31 @@ async function takeThread(id) {
   notify();
   return { n: chain.length };
 }
+/* YouTube, oynatıcısını açan uygulamanın kendini tanıtmasını şart koşar (yoksa hata 153). Firefox eklenti sayfaları için
+   bu bilgiyi göndermediğinden, yalnızca Arşivim'in kendi sayfasındaki oynatıcıya uygulamanın adı eklenir. */
+browser.webRequest.onBeforeSendHeaders.addListener(d => {
+  if (!(d.documentUrl || d.originUrl || "").startsWith(browser.runtime.getURL(""))) return {};
+  return { requestHeaders: [...d.requestHeaders.filter(h => h.name.toLowerCase() !== "referer"), { name: "Referer", value: "https://arsivim.local/" }] };
+}, { urls: ["https://www.youtube-nocookie.com/embed/*"], types: ["sub_frame"] }, ["blocking", "requestHeaders"]);
+/* Videonun adresi. quiet: arkada sekme açılmaz. fresh: bilinen adres artık çalışmıyor, yenisi sorulur. */
+async function videoUrl(i, { quiet, fresh } = {}) {
+  if (i.platform === "x" && i.video && !fresh) return { url: i.video };
+  const d = await (i.platform === "x" ? xPublic(i) : fetchDetail(i)).catch(() => null), gone = d?.state === "gone";
+  if (d?.video && i.platform === "x") await DB.patch([i.id], { video: d.video });
+  return { gone, url: d?.video || (quiet || gone ? "" : await videoFromTab(i)) };
+}
+const findingVideos = new Map();
+/* Gönderinin içindeki ▶: video saklanmaz, arayüz bu adresten oynatır. */
+function playVideo(id, fresh) {
+  if (!findingVideos.has(id)) findingVideos.set(id, (async () => {
+    const i = await DB.get("items", id);
+    if (!i || (i.platform !== "x" && i.platform !== "instagram")) return { error: "Bu video burada oynatılamıyor." };
+    const { url, gone } = await videoUrl(i, { fresh });
+    if (url) return { url };
+    return { error: gone ? "Gönderi artık açılmıyor. Silinmiş ya da gizlenmiş olabilir." : `Video alınamadı. ${i.platform === "x" ? "X" : "Instagram"} oturumunun bu Firefox’ta açık olduğuna bakıp yeniden dene.` };
+  })().catch(e => { console.warn("Video bulunamadı:", e); return { error: "Video alınamadı. Biraz sonra yeniden dene." }; }).finally(() => findingVideos.delete(id)));
+  return findingVideos.get(id);
+}
 const busyVideos = new Map();
 function saveVideo(id, quiet) {
   if (!busyVideos.has(id)) busyVideos.set(id, takeVideo(id, quiet).finally(() => busyVideos.delete(id)));
@@ -200,12 +225,7 @@ async function takeVideo(id, quiet) {
   if (!i || i.platform === "youtube" || i.platform === "web" || i.platform === "reddit") return { error: "Bu video saklanamıyor." };
   if (!(await roomLeft())) return { error: "Bilgisayarında az yer kaldığı için video saklanmadı." };
   try {
-    let url = i.platform === "x" ? i.video : "", gone = false;
-    if (!url) {
-      const d = await (i.platform === "x" ? xPublic(i) : fetchDetail(i)).catch(() => null);
-      url = d?.video; gone = d?.state === "gone";
-    }
-    if (!url && !quiet && !gone) url = await videoFromTab(i);
+    const { url, gone } = await videoUrl(i, { quiet });
     if (!url) return { error: gone ? "Gönderi artık açılmıyor, videosu alınamadı." : "Bu gönderide alınabilecek bir video bulunamadı." };
     await DB.put("video", id, await getBlob(url, "video/", 300000));
     await DB.patch([id], { kind: "video" });

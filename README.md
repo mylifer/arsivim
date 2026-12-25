@@ -66,6 +66,7 @@ Sol alttaki "Menü"de duran Ayarlar'dan açılır:
 - **Eski tweet'leri tamamla:** X arşiv dosyasından gelen beğenilerin hesap adlarını arka planda X'in resmî gömme hizmetinden alır, kategoriler de buna göre düzelir. X'e yalnızca tweet numaraları gider.
 - **Anlamına göre arama:** Kelimeler birebir geçmese de ilgili gönderileri bulur. Bir şey arayıp "Anlamına göre ara"ya bas. İlk seferde bilgisayarına küçük bir yapay zekâ kurulur (130 MB) ve gönderilerin arka planda bir kez okunur. Sonra yalnızca düğmeye bastığında ve yeni gönderi gelince çalışır. Yazıların ve aramaların hiçbir yere gönderilmez.
 - **Resimlerdeki yazıları oku:** Resmin içinde yazanlar da aramada bulunur. Bilgisayarında okunur, hiçbir yere gönderilmez.
+- **Videoyu burada izle:** Gönderiyi açıp resmin üstündeki ▶ düğmesine bas. Video kendi sitesinden oynar, bilgisayarına yazılmaz. YouTube videoları YouTube'un çerezsiz oynatıcısında açılır; ilk seferinde Firefox izin sorar ve YouTube'a uygulamanın adı ("arsivim.local") gider. Silinmiş, gizlenmiş ya da sahibi başka yerde oynatılmasına izin vermemiş videolar açılmaz. Reddit videoları kendi sitesinde açılır.
 - **Favori videoları sakla:** X ve Instagram videolarını saklar. Tek bir video için gönderinin içindeki "Videoyu sakla"ya bas. YouTube videoları saklanmaz.
 
 "Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.

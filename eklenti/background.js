@@ -355,6 +355,7 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "wantSpots") { wantSpots(m.list, m.now); return true; }
   if (m.type === "askSpot") return askSpot(m.q).catch(e => ({ error: String(e.message || e) }));
   if (m.type === "saveVideo") return saveVideo(m.id);
+  if (m.type === "playVideo") return playVideo(m.id, m.fresh);
   if (m.type === "passing") { passing.add("x:" + m.id); return true; }
   if (m.type === "takeThread") return takeThread(m.id);
   if (m.type === "keepMedia") return keepMedia();
