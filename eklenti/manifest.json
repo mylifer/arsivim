@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Arşivim",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "description": "Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
   "browser_specific_settings": {
     "gecko": {
@@ -42,7 +42,7 @@
     "https://*.redditmedia.com/*"
   ],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
-  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "finder.js", "add.js", "reader.js"] },
+  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "finder.js", "add.js", "reader.js", "mind.js"] },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*", "https://x.com/*", "https://www.youtube.com/*"],

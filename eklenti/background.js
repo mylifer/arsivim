@@ -21,7 +21,8 @@ async function newApp(ownWindow) {
 }
 browser.browserAction.onClicked.addListener(openApp);
 
-const notify = () => browser.runtime.sendMessage({ type: "changed" }).catch(() => {});
+let changes = 0; // arşiv kaç kez değişti
+const notify = () => ++changes && browser.runtime.sendMessage({ type: "changed" }).catch(() => {});
 
 /* Taramalar tek sekmede sırayla yapılır: biri bitince aynı sekme sıradaki sayfaya geçer. */
 const settingsNow = async () => (await DB.get("meta", "settings")) || {};
@@ -364,6 +365,9 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "live") return live();
   // Yanıt bekleyen her istek burada karşılanır: ayrı dinleyicide olsa bu dinleyicinin boş yanıtı önce giderdi.
   if (m.type === "fill?") return fillState;
+  if (m.type === "mind?") return askMind();
+  if (m.type === "mindFind") return findMind(m.q);
+  if (m.type === "mindDrop") return dropMind();
   if (m.type === "spot?") return spotState;
   if (m.type === "wantSpots") { wantSpots(m.list, m.now); return true; }
   if (m.type === "askSpot") return askSpot(m.q).catch(e => ({ error: String(e.message || e) }));

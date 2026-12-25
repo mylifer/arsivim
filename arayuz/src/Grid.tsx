@@ -4,7 +4,7 @@ import { Clock, CloudOff, Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
-import { catName, hasPic, lacksPic, num, now, patch, PLATFORMS, set, title, useArchive, who, type Item } from "./archive"
+import { catName, hasPic, lacksPic, meant, num, now, patch, PLATFORMS, set, title, useArchive, who, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
 
 type Row = { head: string; cat?: string; items: Item[] } | { cells: Item[] }
@@ -48,23 +48,23 @@ export function Grid({ items, scroller, captions = false }: { items: Item[]; scr
   const cellW = (width - gap * (cols - 1)) / cols
   const picH = Math.round(captions ? cellW * 0.625 : s.platform === "youtube" ? cellW * 0.5625 : cellW)
   const rowH = picH + (captions ? 66 : 0) + gap
-  const unsure = s.nav.kind === "unsure"
-  const byMonth = s.sort.startsWith("date")
+  const rank = meant(s), unsure = s.nav.kind === "unsure"
+  const byMonth = s.sort.startsWith("date") && !meant(s)
 
   // Emin olunamayanlar tahmine göre öbeklenir ki toplu onaylanabilsin.
   const list = useMemo(() => {
-    if (!unsure) return items
+    if (!unsure || rank) return items
     const n = new Map<string, number>()
     for (const i of items) n.set(i.maybe!, (n.get(i.maybe!) || 0) + 1)
     return [...items].sort((a, b) => n.get(b.maybe!)! - n.get(a.maybe!)! || a.maybe!.localeCompare(b.maybe!))
-  }, [items, unsure])
+  }, [items, unsure, rank])
   const rows = useMemo(() => {
     const out: Row[] = []
     // Aylara bölünce satırlar boş kalıyorsa yıllara bölünür.
     const byYear = byMonth && new Set(list.map(i => when(i, false))).size * cols * 1.5 > list.length
     let head = "", group: Extract<Row, { head: string }> | null = null
     for (const i of list) {
-      const h = unsure ? `${catName(i.maybe)} olabilir` : byMonth ? when(i, byYear) : ""
+      const h = unsure && !rank ? `${catName(i.maybe)} olabilir` : byMonth ? when(i, byYear) : ""
       const last = out.at(-1)
       if (h && h !== head) { head = h; out.push((group = { head: h, cat: unsure ? i.maybe! : undefined, items: [] })); out.push({ cells: [i] }) }
       else if (last && "cells" in last && last.cells.length < cols) last.cells.push(i)

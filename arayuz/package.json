@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && node okuma.mjs"
+    "build": "tsc --noEmit && vite build && node okuma.mjs && node anlam.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.15.4",
@@ -19,6 +19,7 @@
     "topojson-client": "^3.1.0"
   },
   "devDependencies": {
+    "@huggingface/tokenizers": "^0.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tesseract.js-data/tur": "^1.0.0",
     "@types/firefox-webext-browser": "^143.0.1",
@@ -26,6 +27,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^6.4.0",
+    "onnxruntime-web": "^1.31.1",
     "tailwindcss": "^4.3.5",
     "tesseract.js": "^7.0.0",
     "tw-animate-css": "^1.5.0",

@@ -19,9 +19,11 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean; xShow?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
+/** Anlamına göre aramanın hazırlığı: önce model iner ("down"), sonra gönderiler okunur ("read"). */
+export type Mind = { phase: "" | "down" | "read"; part: number; left: number; total: number; pace: number; error: string; ready: boolean }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
@@ -29,10 +31,12 @@ export type Scan = { last: number; found: number; added: number; reason: string;
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
 export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
 export type Look = "kitaplik" | "sinema"
-export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone"
+export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "mind"
 
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; spot: Fill
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; spot: Fill; mind: Mind
+  /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
+  mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
@@ -47,6 +51,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
+  mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, q: "", platform: "", list: "",
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
@@ -294,13 +299,16 @@ export function corrected(s: State) {
   const words = plain(s.q), out = words.map(w => closest(w, s.items)[0])
   return out.join(" ") === words.join(" ") ? "" : out.join(" ")
 }
+/** Anlamına göre bulunanlar yalnızca arandıkları yazı için geçerlidir; yazı değişince olağan aramaya dönülür. */
+export const meant = (s: State, q = s.q) => (s.mean?.rank && s.mean.q === q ? s.mean.rank : null)
 export function filtered(s: State) {
-  const words = plain(s.q).map(w => closest(w, s.items))
+  const rank = meant(s)
+  const words = rank ? [] : plain(s.q).map(w => closest(w, s.items))
   const tags = [...s.q.matchAll(/#(\S+)/g)].map(m => Cat.norm(m[1]))
   return s.items.filter(i =>
     (!s.platform || i.platform === s.platform) && (!s.list || i.lists.includes(s.list)) &&
     (!s.year || (!!i.date && new Date(i.date).getFullYear() === s.year)) &&
-    words.every(alt => alt.some(w => hay(i).includes(w))) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
+    (!rank || rank.has(i.id)) && words.every(alt => alt.some(w => hay(i).includes(w))) && tags.every(t => i.tags?.some(x => Cat.norm(x).startsWith(t))))
 }
 export function sorted(list: Item[], sort: string) {
   // Tarihi bilinmeyenler iki yönde de sona kalır.
@@ -309,6 +317,45 @@ export function sorted(list: Item[], sort: string) {
     new: (a, b) => b.order - a.order, old: (a, b) => a.order - b.order, dateOld: (a, b) => dated(a, b, 1), dateNew: (a, b) => dated(a, b, -1),
   }
   return [...list].sort(by[sort] || by.dateNew)
+}
+
+/* ---------- Anlamına göre arama ---------- */
+const MEANT = { least: 0.42, tail: 0.68, word: 0.15, most: 200 }
+/** Düğmeye basılınca bir kez çalışır. Anlamca yakın gönderilere, aranan kelimeler de geçiyorsa biraz öncelik verilir. */
+export async function findMeant() {
+  const q = state.q, { mind } = state
+  if (!state.settings.mindOn && !mind.ready) return set({ panel: "mind" })
+  if (!mind.ready) return void toast(mind.error ? mindText(mind) : "Yapay zekâ hâlâ hazırlanıyor. İlk gönderiler okununca arayabilirsin.")
+  set({ mean: { q, rank: null } })
+  const r: [string, number][] | { error: string } = await browser.runtime.sendMessage({ type: "mindFind", q: q.replace(/#\S+/g, " ").trim() })
+  if (state.mean?.q !== q || state.q !== q) return
+  if (!Array.isArray(r)) { set({ mean: null }); return void toast("Anlamına göre arama şu an çalışmadı. Biraz sonra yeniden dene.") }
+  // Türkçe ekler sonda olduğundan kelimenin başı aranır ("filmleri" > "film"); az geçen kelime daha değerlidir.
+  const by = new Map(state.items.map(i => [i.id, i])), near = r.filter(([id]) => by.has(id))
+  const words = plain(q).filter(w => w.length > 2).map(w => " " + w.slice(0, Math.max(4, w.length - 4))), hits = words.map(w => near.filter(([id]) => (" " + hay(by.get(id)!)).includes(w)).length)
+  const worth = hits.map(n => (n ? Math.log(1 + near.length / n) : 0)), sum = words.reduce((n, _, k) => n + (worth[k] || Math.log(1 + near.length)), 0) || 1
+  const out = near.map(([id, p]) => { const h = " " + hay(by.get(id)!); return [id, p + MEANT.word * words.reduce((n, w, k) => n + (h.includes(w) ? worth[k] : 0), 0) / sum] as [string, number] })
+  out.sort((a, b) => b[1] - a[1])
+  // Baştakilere göre çok uzak kalanlar gösterilmez.
+  const least = Math.max(MEANT.least, (out[2]?.[1] || 0) * MEANT.tail)
+  set({ mean: { q, rank: new Map(out.filter(x => x[1] >= least).slice(0, MEANT.most)) } })
+  document.getElementById("scroll")?.scrollTo(0, 0)
+}
+const askMind = async () => set({ mind: await browser.runtime.sendMessage({ type: "mind?" }) })
+export async function turnMind(on: boolean) {
+  await saveSettings({ mindOn: on })
+  browser.runtime.sendMessage({ type: "mindNow" }).catch(() => {})
+}
+export async function dropMind() {
+  await saveSettings({ mindOn: false })
+  await browser.runtime.sendMessage({ type: "mindDrop" })
+  set({ mean: null })
+}
+export function mindText(m: Mind) {
+  if (m.error) return m.error === "yer" ? "Bilgisayarında yeterli boş yer olmadığı için yapay zekâ kurulamadı." : m.error === "ag" ? "Yapay zekâ indirilemedi. İnternetine bakıp yeniden dene." : "Yapay zekâ bir sorun yüzünden durdu. Yeniden deneyebilirsin."
+  if (m.phase === "down") return `Yapay zekâ indiriliyor: %${Math.floor(m.part * 100)}.`
+  const mins = (m.left * (m.pace || 0.08)) / 60
+  return `Gönderilerin anlamına göre okunuyor: ${num(m.left)} gönderi kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Bir kez yapılır, Firefox açıkken arka planda ilerler.`
 }
 
 /* ---------- Yerler ---------- */
@@ -586,6 +633,7 @@ export function start() {
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })
+    if (m.type === "mind" && !document.hidden) set({ mind: m.state })
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
@@ -593,10 +641,11 @@ export function start() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
     askFill()
+    askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askLive().then(autoUpdate) })
+  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askMind(); askLive().then(autoUpdate) })
 }

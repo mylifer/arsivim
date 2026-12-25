@@ -4,6 +4,7 @@ import { set, useArchive } from "./archive"
 import { CatsDialog } from "./CatsDialog"
 import { Kitaplik } from "./Kitaplik"
 import { Passing } from "./FromX"
+import { MindDialog } from "./MindDialog"
 import { PhoneDialog } from "./PhoneDialog"
 import { ReviewDialog } from "./ReviewDialog"
 import { ScanDialog } from "./ScanDialog"
@@ -35,6 +36,7 @@ export function App() {
       <CatsDialog />
       <SettingsDialog />
       {s.panel === "phone" && <PhoneDialog />}
+      {s.panel === "mind" && <MindDialog />}
       {s.panel === "review" && <ReviewDialog onClose={() => set({ panel: null })} />}
       <Toaster position="bottom-center" offset={s.picked.size ? 96 : 24} />
     </>

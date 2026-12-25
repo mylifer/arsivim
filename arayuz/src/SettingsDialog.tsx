@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, day, fillText, loadSaved, num, saveSettings, set, turnFill, turnShow, useArchive } from "./archive"
+import { autoDays, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnFill, turnMind, turnShow, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -17,7 +17,7 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items, videos, fill } = useArchive()
+  const { settings: s, saved, items, videos, fill, mind } = useArchive()
   const [big, setBig] = useState({ n: 0, gb: 0 })
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
@@ -112,6 +112,13 @@ function Body() {
         <Line id="readPics" title="Resimlerdeki yazıları oku" text="Afişlerin, tariflerin, ekran görüntülerinin içinde yazanları da aramada bulursun. Bilgisayarında okunur, hiçbir yere gönderilmez. Süslü ya da çok küçük yazıları kaçırabilir."
           control={<Switch id="readPics" checked={!!s.readPics} onCheckedChange={turnRead} />}>
           {s.readPics && <p id="readState" className="mt-2 text-sm font-medium">{num(seen)} gönderinin resmine bakıldı, {num(found)} tanesinde yazı bulundu.</p>}
+        </Line>
+        <Line id="mindOn" title="Anlamına göre arama" text="Kelimeler birebir geçmese de ilgili gönderileri bulur. Bilgisayarında çalışan küçük bir yapay zekâ kullanır: bir kez 130 MB iner, gönderilerin bir kez okunur. Sonra yalnızca aramada “Anlamına göre ara”ya basınca ve yeni gönderi gelince çalışır. Yazıların hiçbir yere gönderilmez."
+          control={<Switch id="mindOn" checked={!!s.mindOn} onCheckedChange={turnMind} />}>
+          {(s.mindOn || mind.ready) && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <span id="mindState" className="font-medium">{s.mindOn && (mind.error || mind.phase === "down" || mind.left > 0) ? mindText(mind) : s.mindOn ? mind.ready ? "Hazır, bütün gönderilerin okundu." : "Birazdan başlayacak." : "Durduruldu. Okunan gönderilerde aramaya devam edebilirsin."}</span>
+            {!s.mindOn && <Button size="sm" variant="secondary" onClick={dropMind}>Yapay zekâyı sil</Button>}
+          </div>}
         </Line>
         <p className="text-sm text-muted-foreground">Büyük resimler ve videolar bu Firefox’ta durur, yedek dosyasına girmez. Çok önemli bir videoyu “Videoyu bilgisayara indir” ile ayrıca dosya olarak da alabilirsin.</p>
       </div>

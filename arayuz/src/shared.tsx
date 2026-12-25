@@ -1,9 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
-import { Search, X } from "lucide-react"
+import { Search, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { bare, corrected, fillText, filtered, inNav, lacksPic, loadReading, navName, num, saveSettings, set, sorted, turnFill, turnShow, useArchive, type Item, type Nav } from "./archive"
+import { bare, corrected, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnFill, turnMind, turnShow, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
@@ -19,8 +19,11 @@ export const go = (nav: Nav) => { set({ nav, picked: new Set(), open: null }); d
 export function useLists() {
   const s = useArchive()
   const q = useDeferredValue(s.q)
-  const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q])
-  const shown = useMemo(() => sorted(base.filter(i => inNav(i, s.nav)), s.sort), [base, s.nav, s.sort, s.where])
+  const base = useMemo(() => filtered({ ...s, q }), [s.items, s.platform, s.list, s.year, q, s.mean])
+  const shown = useMemo(() => {
+    const list = base.filter(i => inNav(i, s.nav)), rank = meant(s, q)
+    return rank ? list.sort((a, b) => rank.get(b.id)! - rank.get(a.id)!) : sorted(list, s.sort)
+  }, [base, s.nav, s.sort, s.where])
   const counts = useMemo(() => {
     const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
@@ -52,18 +55,28 @@ export function SearchBox({ className, placeholder }: { className?: string; plac
 }
 
 export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
-  const s = useArchive(), { nav, picked, q } = s
+  const s = useArchive(), { nav, picked, q } = s, rank = meant(s)
   const fixed = useMemo(() => (q ? corrected(s) : ""), [q, s.items])
   return (
     <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-2", className)}>
       <h2 className="mr-2 text-[30px] leading-tight font-bold tracking-[-.03em]">{navName(nav)}</h2>
-      <span role="status" className="mr-auto text-muted-foreground">{num(shown.length)} gönderi{fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
+      <span role="status" className="mr-auto text-muted-foreground">{rank && !shown.length ? `“${q}” anlamına yakın gönderi bulunamadı` : `${num(shown.length)} gönderi`}{rank ? `${shown.length ? `, “${q}” anlamına en yakın olanlar` : ""}${s.mind.left > 0 && s.mind.total ? `. Arşivinin %${Math.floor(100 - (100 * s.mind.left) / s.mind.total)} kadarı okundu, okundukça sonuçlar artar` : ""}` : fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
+      <MeantButton />
       {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
       {nav.kind === "acc" && <AccountCat id={nav.id} name={navName(nav)} />}
       {shown.length > 0 && !picked.size && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
     </div>
   )
+}
+
+/** Olağan arama yazdıkça çalışır; yapay zekâ yalnızca bu düğmeye basınca. */
+export function MeantButton({ strong }: { strong?: boolean }) {
+  const s = useArchive()
+  if (s.q.replace(/#\S+/g, "").trim().length < 3 || s.nav.kind === "stats" || s.nav.kind === "people") return null
+  if (meant(s)) return strong ? null : <Button size="sm" variant="ghost" onClick={() => set({ mean: null })}><X />Olağan aramaya dön</Button>
+  const busy = s.mean?.q === s.q
+  return <Button id={strong ? undefined : "meant"} size={strong ? "default" : "sm"} variant={strong ? "default" : "outline"} disabled={busy} onClick={findMeant}><Sparkles />{busy ? "Aranıyor…" : "Anlamına göre ara"}</Button>
 }
 
 const HINT: Partial<Record<Nav["kind"], string>> = {
@@ -84,16 +97,17 @@ export function Empty() {
       <h2 className="text-xl font-semibold">{!items.length ? "Arşivin henüz boş" : "Burada gönderi yok"}</h2>
       <p className="mt-2 text-muted-foreground">{!items.length ? "Beğeni ve kaydedilenler sayfalarını taratınca gönderilerin burada kategorilere ayrılmış olarak görünür." : narrowed ? "Aramayı ya da seçtiğin süzgeçleri değiştirmeyi dene." : HINT[nav.kind] || "Bu kategoriye henüz gönderi düşmedi."}</p>
       {!items.length && <Button size="lg" className="mt-5" onClick={() => set({ panel: "scan" })}>İlk sayfayı tara</Button>}
-      {items.length > 0 && narrowed && <Button variant="secondary" className="mt-5" onClick={() => set({ q: "", platform: "", list: "", year: 0 })}>Süzgeçleri temizle</Button>}
+      {items.length > 0 && narrowed && <div className="mt-5 flex flex-wrap justify-center gap-2"><MeantButton strong /><Button variant="secondary" onClick={() => set({ q: "", platform: "", list: "", year: 0 })}>Süzgeçleri temizle</Button></div>}
     </div>
   )
 }
 
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
-  const { reading: r, newVersion, live, settings, items, fill } = useArchive()
+  const { reading: r, newVersion, live, settings, items, fill, mind } = useArchive()
   const missing = useMemo(() => (settings.fillOn === undefined ? items.filter(Parse.needsFill).length : 0), [items, settings.fillOn])
   const ask = missing > 100, permit = !!settings.fillOn && fill.error === "izin", busyFill = !!settings.fillOn && fill.on && fill.left > 0
+  const thinking = !!settings.mindOn && ((mind.phase !== "" && mind.left > 20) || !!mind.error)
   const lost = useMemo(() => (settings.xShow === undefined ? items.filter(lacksPic).length : 0), [items, settings.xShow]), pics = lost > 20 && !ask && !permit
   const [told, setTold] = useState(() => localStorage.told === "2")
   const offer = !told && items.length > 0 && !settings.bigPics
@@ -101,7 +115,7 @@ export function Notices({ className }: { className?: string }) {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics) return null
+  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -121,6 +135,9 @@ export function Notices({ className }: { className?: string }) {
         <Button size="sm" variant="ghost" onClick={() => turnFill(false)}>Vazgeç</Button></div>}
       {busyFill && <div id="fillNow" className={box}><span className="min-w-60 flex-1">{fillText(fill)}</span>
         <Button size="sm" variant="outline" onClick={() => turnFill(false)}>Durdur</Button></div>}
+      {thinking && <div id="mindNow" className={box}><span className="min-w-60 flex-1">{mindText(mind)}</span>
+        {mind.error && <Button size="sm" onClick={() => turnMind(true)}>Yeniden dene</Button>}
+        <Button size="sm" variant="outline" onClick={() => turnMind(false)}>Durdur</Button></div>}
       {pics && <div className={box}><span className="min-w-60 flex-1">Eski X beğenilerinin resimleri arşivinde yok. İzin verirsen ekranına gelen tweet’lerin resimleri sırayla X’ten gelir ve arşivinde kalır. X hangi tweet’lere baktığını görebilir.</span>
         <Button size="sm" id="showYes" onClick={() => turnShow(true)}>Resimleri getir</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ xShow: false })}>Şimdi değil</Button></div>}

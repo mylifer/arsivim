@@ -4,6 +4,11 @@ shadcn/ui, Radix UI, React, Tailwind CSS, TanStack Virtual, Sonner, clsx, tailwi
 class-variance-authority: Apache 2.0
 Lucide simgeleri: ISC Lisansı
 
+Anlamına göre arama (ui/anlam)
+ONNX Runtime Web: MIT Lisansı, © Microsoft Corporation
+Hugging Face Tokenizers.js: Apache 2.0
+paraphrase-multilingual-MiniLM-L12-v2 modeli (yalnızca kurulursa indirilir): Apache 2.0, sentence-transformers
+
 Harita verisi (ui/harita, çevrimdışı çalışır)
 turkiye.json ve istanbul.json: © OpenStreetMap katkıcıları, Overture Maps Foundation. Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/ Bu iki dosya aynı lisansla paylaşılır; nasıl üretildikleri arayuz/harita/veri.mjs içindedir.
 dunya.json: Natural Earth (kamu malı), world-atlas paketi (ISC)

@@ -61,6 +61,7 @@ Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi se
 - **Silinen gönderileri işaretle:** Artık açılmayanları bulur, site söylüyorsa nedenini de yazar (silinmiş, gizliye alınmış, hesap kapanmış).
 - **Büyük resimleri sakla:** Resimleri tam boy, YouTube videolarının açıklamasını yazı olarak saklar.
 - **Eski tweet'leri tamamla:** X arşiv dosyasından gelen beğenilerin hesap adlarını arka planda X'in resmî gömme hizmetinden alır, kategoriler de buna göre düzelir. X'e yalnızca tweet numaraları gider.
+- **Anlamına göre arama:** Kelimeler birebir geçmese de ilgili gönderileri bulur. Bir şey arayıp "Anlamına göre ara"ya bas. İlk seferde bilgisayarına küçük bir yapay zekâ kurulur (130 MB) ve gönderilerin arka planda bir kez okunur. Sonra yalnızca düğmeye bastığında ve yeni gönderi gelince çalışır. Yazıların ve aramaların hiçbir yere gönderilmez.
 - **Resimlerdeki yazıları oku:** Resmin içinde yazanlar da aramada bulunur. Bilgisayarında okunur, hiçbir yere gönderilmez.
 - **Favori videoları sakla:** X ve Instagram videolarını saklar. Tek bir video için gönderinin içindeki "Videoyu sakla"ya bas. YouTube videoları saklanmaz.
 
