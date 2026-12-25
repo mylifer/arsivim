@@ -19,7 +19,7 @@ export function liveText(l: Live) {
   return `Taranıyor. ${n}`
 }
 /** "bugün 14.20", "dün", "5 gün önce", "3 Mart 2026" */
-function ago(ms: number) {
+export function ago(ms: number) {
   const mid = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const n = Math.round((mid(new Date()) - mid(new Date(ms))) / 864e5)
   return n <= 0 ? `bugün ${time(ms)}` : n === 1 ? "dün" : n < 30 ? `${n} gün önce` : day(ms)
@@ -48,6 +48,20 @@ const REDDIT = ["https://www.reddit.com/*", "https://*.redd.it/*", "https://*.re
 const cleanUser = (v: string) => {
   v = v.trim().replace(/^https?:\/\/[^/]+\//, "").replace(/^@/, "").replace(/[/?].*$/, "")
   return /^[\w.]{1,30}$/.test(v) ? v : ""
+}
+
+/** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır, bu yüzden hepsi bir kerede istenir. */
+export async function startScan(list: Source[], igUser = "", mode?: "full") {
+  // X yeni sitesinde veriyi bu adresten alır. İzin verilmezse sayfada görünen kısım okunur.
+  const ask = [...(list.some(x => x.platform === "x") ? ["https://api.x.com/*"] : []), ...(list.some(x => x.platform === "reddit") ? REDDIT : [])]
+  if (ask.length) await browser.permissions.request({ origins: ask }).catch(() => {})
+  if (ask.includes(REDDIT[0]) && !(await browser.permissions.contains({ origins: [REDDIT[0]] }))) {
+    toast("Reddit’e izin verilmediği için Reddit sayfaları alınmayacak.")
+    list = list.filter(x => x.platform !== "reddit")
+    if (!list.length) return
+  }
+  if (igUser) await saveSettings({ igUser })
+  await browser.runtime.sendMessage({ type: "start", keys: list.map(x => x.key), mode })
 }
 
 export function ScanDialog() {
@@ -85,17 +99,7 @@ function ScanBody() {
       user.current!.focus()
       return user.current!.reportValidity()
     }
-    // X yeni sitesinde veriyi bu adresten alır. İzin verilmezse sayfada görünen kısım okunur.
-    // İzin penceresi yalnızca doğrudan tıklamayla açılır, bu yüzden hepsi bir kerede istenir.
-    const ask = [...(list.some(x => x.platform === "x") ? ["https://api.x.com/*"] : []), ...(list.some(x => x.platform === "reddit") ? REDDIT : [])]
-    if (ask.length) await browser.permissions.request({ origins: ask }).catch(() => {})
-    if (ask.includes(REDDIT[0]) && !(await browser.permissions.contains({ origins: [REDDIT[0]] }))) {
-      toast("Reddit’e izin verilmediği için Reddit sayfaları alınmayacak.")
-      list = list.filter(x => x.platform !== "reddit")
-      if (!list.length) return
-    }
-    if (igUser) await saveSettings({ igUser })
-    await browser.runtime.sendMessage({ type: "start", keys: list.map(x => x.key), mode })
+    await startScan(list, igUser, mode)
   }
   async function addList(e: React.FormEvent) {
     e.preventDefault()

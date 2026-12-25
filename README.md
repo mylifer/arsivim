@@ -21,7 +21,7 @@ Firefox yeni sürümü günde bir kez kadar kendiliğinden arar ve indirir. Arş
 
 YouTube'da kaydettiğin videolar "Daha sonra izle"den ve oynatma listelerinden gelir. YouTube bölümündeki "Kaydedilenler" satırında "Al"a basınca ikisi de sırayla alınır, listelerini kendisi bulur. Başka kanalların listeleri yalnızca sen istersen alınır.
 
-İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar.
+İki görünüm var: **Kitaplık** ve **Sinema**. Düğmesi Kitaplık'ta sol altta, Sinema'da üstte. "…" menüsündeki "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar. Ana sayfa ikisinde de aynı panelleri gösterir: yeni gelenler, emin olunamayan gönderi, harita, yıllar, sonra bakılacaklar, taramalar ve geçmişten bir anı.
 
 Reddit'te kaydettiklerin ve yukarı oy verdiklerin alınır. "Hesap" yerine topluluk durur (r/Cooking gibi), Hesaplar sayfasından bir topluluğun tamamını bir kategoriye verebilirsin. İlk seferde Firefox Reddit için izin sorar.
 

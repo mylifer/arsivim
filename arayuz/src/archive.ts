@@ -238,6 +238,7 @@ export function twins(items: Item[]) {
 }
 export function navName(n: Nav) {
   switch (n.kind) {
+    case "home": return "Ana sayfa"
     case "fav": return "Favoriler"
     case "later": return "Sonra bak"
     case "notes": return "Notlarım"
@@ -369,14 +370,15 @@ export function locate() {
     const atlas = state.atlas || (await loadAtlas())
     do {
       again = false
-      got ||= (await DB.get("meta", "spotGot")) || {}
+      // Tur sürerken yeni yanıt gelirse "got" boşaltılır; bu tur elindekiyle biter, sonra baştan bakılır.
+      const known = (got ||= (await DB.get("meta", "spotGot")) || {})!
       const items = state.items, where = new Map<string, Place>(), asks = new Map<string, Ask>(), found = new Map<string, Place | null>(), home = atlas.places.get("TR/İstanbul")
       // Aynı yer birçok gönderide geçer: yanıt bir kez değerlendirilir.
       const exact = (a: Ask) => {
         const key = a.q[0] + "|" + (a.near?.id || "")
         if (!found.has(key)) {
           let p: Place | null = null
-          for (const q of a.q) { const f = got![q]?.length ? pickFound(a, got![q], home) : null; if (f) { p = point(atlas, f.lon, f.lat, f.name, f.up, f.cc); break } }
+          for (const q of a.q) { const f = known[q]?.length ? pickFound(a, known[q], home) : null; if (f) { p = point(atlas, f.lon, f.lat, f.name, f.up, f.cc); break } }
           found.set(key, p)
         }
         return found.get(key)!

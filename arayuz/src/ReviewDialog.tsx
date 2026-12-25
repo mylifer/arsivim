@@ -6,16 +6,18 @@ import { body, catName, hasPic, learn, now, num, patch, saveSettings, sorted, us
 import { Pic } from "./Pic"
 
 const open = (i: Item) => !i.cat && !i.manualCat
-/** Emin olunamayan gönderileri sorar. Çok gönderisi olan hesaplar önce gelir: tek cevap hepsini yerleştirir. */
+/** Sorulacak gönderiler. Çok gönderisi olan hesaplar önce gelir: tek cevap hepsini yerleştirir. */
+export function questions(items: Item[]) {
+  const n = new Map<string, number>(), asked = new Set<string>()
+  for (const i of items) if (open(i) && i.author) n.set(Cat.authorKey(i), (n.get(Cat.authorKey(i)) || 0) + 1)
+  const list = sorted(items.filter(i => i.maybe), "new"), size = (i: Item) => n.get(Cat.authorKey(i)) || 1
+  const first = new Set(list.filter(i => { const k = Cat.authorKey(i); if (size(i) < 2 || asked.has(k)) return false; asked.add(k); return true }).sort((a, b) => size(b) - size(a)))
+  return [...first, ...list.filter(i => !first.has(i))]
+}
+/** Emin olunamayan gönderileri sorar. */
 export function ReviewDialog({ onClose }: { onClose: () => void }) {
   const s = useArchive()
-  const [queue] = useState(() => {
-    const n = new Map<string, number>(), asked = new Set<string>()
-    for (const i of now().items) if (open(i) && i.author) n.set(Cat.authorKey(i), (n.get(Cat.authorKey(i)) || 0) + 1)
-    const list = sorted(now().items.filter(i => i.maybe), "new"), size = (i: Item) => n.get(Cat.authorKey(i)) || 1
-    const first = list.filter(i => { const k = Cat.authorKey(i); if (size(i) < 2 || asked.has(k)) return false; asked.add(k); return true }).sort((a, b) => size(b) - size(a))
-    return [...first, ...list.filter(i => !first.includes(i))].map(i => i.id)
-  })
+  const [queue] = useState(() => questions(now().items).map(i => i.id))
   const [all, setAll] = useState(true)
   const [at, setAt] = useState(0)
   const i = s.items.find(x => x.id === queue[at])

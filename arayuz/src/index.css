@@ -21,7 +21,8 @@
   --accent: #e4e8e4; --accent-foreground: #1b1d1b;
   --destructive: #b3261e; --ok: #1f6b4f; --warn: #8a5300;
   --border: #dcdfdb; --input: #d3d7d2; --ring: #1f6b4f;
-  --sidebar: #eff1ee; --bar: #2e8a67;
+  --sidebar: #ffffff; --bar: #2e8a67;
+  --desk: #edf0ec; --panel: #ffffff; --tint: #dcebe3; --ask: #1f6b4f; --mark: #1f6b4f; --soft: #9cc4b1;
   --sea: #dfe9ec; --land: #fbfbf8; --edge: #c3cbc5; --edge-soft: #dfe3dd;
   --tile-l: 0.925; --tile-c: 0.045;
 }
@@ -38,6 +39,7 @@
   --destructive: #ff8a7d; --ok: #7fd6a8; --warn: #f2b867;
   --border: #37312f; --input: #48413e; --ring: #f0c8b8;
   --sidebar: #1b1716; --bar: #d9795a;
+  --desk: #120f0e; --panel: #1f1a19; --tint: #2a2320; --ask: #4a2c57; --mark: #f0a083; --soft: #574c47;
   --sea: #0c1113; --land: #2a2422; --edge: #5b504c; --edge-soft: #40383500;
   --tile-l: 0.33; --tile-c: 0.055;
 }
@@ -54,6 +56,7 @@
   --color-destructive: var(--destructive); --color-ok: var(--ok); --color-warn: var(--warn);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-sidebar: var(--sidebar); --color-bar: var(--bar); --color-sea: var(--sea);
+  --color-desk: var(--desk); --color-panel: var(--panel); --color-tint: var(--tint); --color-ask: var(--ask); --color-mark: var(--mark); --color-soft: var(--soft);
 }
 @layer base {
   * { @apply border-border outline-ring/50; }

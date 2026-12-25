@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Minus, Plus } from "lucide-react"
+import { ArrowLeft, MapPin, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
-import { locate, now, num, set, title, turnMap, useArchive, type Item } from "./archive"
+import { hasPic, locate, now, num, set, title, turnMap, useArchive, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
 import { label, lines, path, shapes, wide, type Atlas, type Place } from "./places"
 import { Streets } from "./Streets"
@@ -61,8 +61,91 @@ function prepare(atlas: Atlas) {
   })
 }
 
+/** Deniz, kara ve sınırlar */
+function ground(el: HTMLCanvasElement, atlas: Atlas, view: View, size: { w: number; h: number }) {
+  const L = prepare(atlas), dpr = devicePixelRatio || 1, c = el.getContext("2d")!, k = scale(view.z), css = getComputedStyle(document.documentElement), v = (n: string) => css.getPropertyValue(n).trim()
+  el.width = size.w * dpr; el.height = size.h * dpr
+  c.fillStyle = v("--sea"); c.fillRect(0, 0, el.width, el.height)
+  c.lineJoin = "round"
+  const at = (l: Layer) => { const f = (k / 4096) * dpr; c.setTransform(f, 0, 0, f, ((l.ox - view.x) * k + size.w / 2) * dpr, ((l.oy - view.y) * k + size.h / 2) * dpr) }
+  const stroke = (p: Path2D, w: number, color: string) => { c.lineWidth = (w * 4096) / k; c.strokeStyle = color; c.stroke(p) }
+  c.fillStyle = v("--land")
+  at(L.world); c.fill(L.world.land!, "evenodd"); stroke(L.world.hard!, 1, v("--edge"))
+  at(L.tr); c.fill(L.tr.land!, "evenodd")
+  if (view.z > 7.4) stroke(L.tr.soft!, 1, v("--edge-soft"))
+  if (view.z > 11.4) { at(L.ist); stroke(L.ist.soft!, 1, v("--edge-soft")); at(L.tr); stroke(L.tr.soft!, 1.25, v("--edge")) }
+  if (view.z > 4.4) stroke(L.tr.hard!, view.z > 8 ? 1.5 : 1, v("--edge"))
+  return { c, v, k, dpr }
+}
+
 type Spot = { p: Place; items: Item[]; x: number; y: number }
 type Cluster = { spots: Spot[]; n: number; x: number; y: number }
+
+const rough = (i: Item, p: Place) => !i.place && wide(p)
+function gather(items: Item[], where: Map<string, Place>, cities: boolean) {
+  const m = new Map<string, Spot>()
+  for (const i of items) {
+    const p = where.get(i.id)
+    if (!p || (!cities && rough(i, p))) continue
+    const k = m.get(p.id)
+    if (k) k.items.push(i)
+    else m.set(p.id, { p, items: [i], x: mx(p.x), y: my(p.y) })
+  }
+  return [...m.values()].sort((a, b) => b.items.length - a.items.length)
+}
+function cluster(spots: Spot[], view: View, { w, h }: { w: number; h: number }, gap: number, edge: number) {
+  const k = scale(view.z), out: Cluster[] = []
+  for (const q of spots) {
+    const x = (q.x - view.x) * k + w / 2, y = (q.y - view.y) * k + h / 2
+    if (x < -edge || y < -edge || x > w + edge || y > h + edge) continue
+    const c = out.find(c => Math.hypot(c.x - x, c.y - y) < gap)
+    if (c) { c.spots.push(q); c.n += q.items.length } else out.push({ spots: [q], n: q.items.length, x, y })
+  }
+  return out
+}
+
+/** Ana sayfadaki küçük harita. Bir yere basınca büyük harita orada açılır. */
+export function MiniMap() {
+  const { atlas, where, items, pics, look } = useArchive()
+  // Yerleri bulmak uzun sürebilir: sayfa açıldıktan biraz sonra, parça parça başlar.
+  useEffect(() => { if (atlas) return; const t = setTimeout(locate, 1200); return () => clearTimeout(t) }, [])
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(() => setSize({ w: box.current!.clientWidth, h: box.current!.clientHeight }))
+    ro.observe(box.current!)
+    return () => ro.disconnect()
+  }, [])
+  const spots = useMemo(() => gather(items, where, localStorage.mapCities === "1"), [items, where])
+  const view = useMemo(() => {
+    if (!size.w) return null
+    const [a, b, c, d] = BOXES.Türkiye, all = spots.reduce((n, q) => n + q.items.length, 0), near = spots.reduce((n, q) => n + (q.p.x > a && q.p.x < c && q.p.y > b && q.p.y < d ? q.items.length : 0), 0)
+    return fit(near * 3 >= all ? BOXES.Türkiye : BOXES.Dünya, size.w, size.h)
+  }, [spots, size])
+  const pins = useMemo(() => (view ? cluster(spots, view, size, 58, -24).sort((a, b) => b.n - a.n).slice(0, 14) : []), [spots, view, size])
+  useLayoutEffect(() => { if (canvas.current && atlas && view) ground(canvas.current, atlas, view, size) }, [atlas, view, size, look])
+  function show(c: Cluster) {
+    const xs = c.spots.map(q => q.p.x), ys = c.spots.map(q => q.p.y)
+    if (c.spots.length === 1) focusPlace(c.spots[0].p)
+    else { const v = fit([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], size.w, size.h); kept = { ...v, z: Math.min(v.z, 14) } }
+    go({ kind: "map" })
+  }
+  return (
+    <div ref={box} className="relative min-h-[260px] flex-1 overflow-hidden bg-sea">
+      <canvas ref={canvas} className="absolute inset-0 size-full" aria-hidden />
+      {pins.map(c => {
+        const best = c.spots[0], i = c.spots.flatMap(q => q.items.slice(0, 40)).find(i => hasPic(i, pics))
+        return (
+          <button key={best.p.id} type="button" onClick={() => show(c)} title={c.spots.length > 1 ? `${best.p.name} ve ${num(c.spots.length - 1)} yer daha` : label(best.p)} aria-label={`${best.p.name}: ${num(c.n)} gönderi`}
+            className="absolute top-0 left-0 size-[50px] rounded-full border-[3px] border-white bg-white shadow-md outline-none hover:z-10 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring" style={{ transform: `translate(${c.x - 25}px, ${c.y - 25}px)` }}>
+            <span className="grid size-full place-items-center overflow-hidden rounded-full bg-tint text-mark">{i ? <Pic item={i} plain /> : <MapPin className="size-5" aria-hidden />}</span>
+            <span className="absolute -top-2 left-[31px] rounded-full bg-[#1f6b4f] px-1.5 text-[12px] leading-5 font-semibold whitespace-nowrap text-white">{num(c.n)}</span>
+          </button>
+        )
+      })}
+      {!spots.length && <p role="status" className="absolute inset-0 grid place-items-center px-6 text-center text-muted-foreground">{atlas ? "Yeri belli olan gönderi henüz yok." : "Gönderilerin yerleri bulunuyor…"}</p>}
+    </div>
+  )
+}
 
 export function MapView({ items }: { items: Item[] }) {
   const s = useArchive(), { atlas, where } = s
@@ -73,7 +156,7 @@ export function MapView({ items }: { items: Item[] }) {
   const [sel, setSel] = useState<Place | null>(null)
   // Sokaklar açıksa yakından gerçek sokak haritası görünür ve daha çok yaklaşılır.
   const on = !!s.settings.mapOn, [streets, setStreets] = useState<boolean | null>(null), max = on ? 19 : MAX
-  const [cities, setCities] = useState(localStorage.mapCities === "1"), rough = (i: Item, p: Place) => !i.place && wide(p)
+  const [cities, setCities] = useState(localStorage.mapCities === "1")
   // Üstteki bildirimler açılıp kapansa da harita ekrana tam sığar.
   const root = useRef<HTMLDivElement>(null), [tall, setTall] = useState(500)
   useLayoutEffect(() => {
@@ -86,17 +169,7 @@ export function MapView({ items }: { items: Item[] }) {
     measure()
     return () => ro.disconnect()
   }, [!atlas])
-  const spots = useMemo(() => {
-    const m = new Map<string, Spot>()
-    for (const i of items) {
-      const p = where.get(i.id)
-      if (!p || (!cities && rough(i, p))) continue
-      const k = m.get(p.id)
-      if (k) k.items.push(i)
-      else m.set(p.id, { p, items: [i], x: mx(p.x), y: my(p.y) })
-    }
-    return [...m.values()].sort((a, b) => b.items.length - a.items.length)
-  }, [items, where, cities])
+  const spots = useMemo(() => gather(items, where, cities), [items, where, cities])
   const roughs = useMemo(() => items.reduce((a, i) => { const p = where.get(i.id); return a + (p && rough(i, p) ? 1 : 0) }, 0), [items, where])
   const placed = useMemo(() => spots.reduce((a, k) => a + k.items.length, 0), [spots])
 
@@ -135,34 +208,13 @@ export function MapView({ items }: { items: Item[] }) {
   }, [!atlas])
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
 
-  const clusters = useMemo(() => {
-    if (!view || !size.w) return []
-    const k = scale(view.z), out: Cluster[] = []
-    for (const q of spots) {
-      const x = (q.x - view.x) * k + size.w / 2, y = (q.y - view.y) * k + size.h / 2
-      if (x < -60 || y < -60 || x > size.w + 60 || y > size.h + 60) continue
-      const c = out.find(c => Math.hypot(c.x - x, c.y - y) < 46)
-      if (c) { c.spots.push(q); c.n += q.items.length } else out.push({ spots: [q], n: q.items.length, x, y })
-    }
-    return out
-  }, [spots, view, size])
+  const clusters = useMemo(() => (view && size.w ? cluster(spots, view, size, 46, 60) : []), [spots, view, size])
   const inView = useMemo(() => clusters.filter(c => c.x > 0 && c.y > 0 && c.x < size.w && c.y < size.h).flatMap(c => c.spots).sort((a, b) => b.items.length - a.items.length), [clusters])
 
   useLayoutEffect(() => {
     const el = canvas.current
     if (!el || !atlas || !view || !size.w) return
-    const L = prepare(atlas), dpr = devicePixelRatio || 1, c = el.getContext("2d")!, k = scale(view.z), css = getComputedStyle(document.documentElement), v = (n: string) => css.getPropertyValue(n).trim()
-    el.width = size.w * dpr; el.height = size.h * dpr
-    c.fillStyle = v("--sea"); c.fillRect(0, 0, el.width, el.height)
-    c.lineJoin = "round"
-    const at = (l: Layer) => { const f = (k / 4096) * dpr; c.setTransform(f, 0, 0, f, ((l.ox - view.x) * k + size.w / 2) * dpr, ((l.oy - view.y) * k + size.h / 2) * dpr) }
-    const stroke = (p: Path2D, w: number, color: string) => { c.lineWidth = (w * 4096) / k; c.strokeStyle = color; c.stroke(p) }
-    c.fillStyle = v("--land")
-    at(L.world); c.fill(L.world.land!, "evenodd"); stroke(L.world.hard!, 1, v("--edge"))
-    at(L.tr); c.fill(L.tr.land!, "evenodd")
-    if (view.z > 7.4) stroke(L.tr.soft!, 1, v("--edge-soft"))
-    if (view.z > 11.4) { at(L.ist); stroke(L.ist.soft!, 1, v("--edge-soft")); at(L.tr); stroke(L.tr.soft!, 1.25, v("--edge")) }
-    if (view.z > 4.4) stroke(L.tr.hard!, view.z > 8 ? 1.5 : 1, v("--edge"))
+    const { c, v, k, dpr } = ground(el, atlas, view, size)
     // Adlar: yakınlığa göre ülke, il, ilçe, semt. Üst üste binen yazılmaz.
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
     c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 3; c.strokeStyle = v("--land"); c.fillStyle = v("--muted-foreground")

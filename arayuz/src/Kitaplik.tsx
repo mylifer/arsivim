@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, Images, Map, NotebookPen, Plus, Shapes, Users } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, NotebookPen, Plus, Shapes, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
@@ -7,6 +7,7 @@ import { hasPic, lacksPic, navName, newCollection, num, sameNav, set, useArchive
 import { Detail } from "./Detail"
 import { Grid, nav as walk } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch, NameDialog } from "./menus"
+import { Masa, Today } from "./Masa"
 import { Pic } from "./Pic"
 import { MapView } from "./MapView"
 import { People } from "./People"
@@ -16,11 +17,11 @@ import { Empty, go, Heading, keepForToast, Notices, SearchBox, useLists } from "
 const icon = "size-4.5 shrink-0"
 // Bileşenin dışında durur ki her yenilenmede düğmeler baştan kurulmasın.
 function Row({ to, n, children }: { to: Nav; n?: number; children: React.ReactNode }) {
-  const { nav } = useArchive(), on = sameNav(nav.kind === "home" ? { kind: "all" } : nav, to)
+  const { nav } = useArchive(), on = sameNav(nav, to)
   return (
-    <li><button type="button" aria-current={on ? "page" : undefined} onClick={() => go(to)} className={cn("flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60", on ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+    <li><button type="button" aria-current={on ? "page" : undefined} onClick={() => go(to)} className={cn("flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60", "[&>svg]:text-mark", on ? "bg-tint font-semibold" : "hover:bg-accent")}>
       {children}<span className="min-w-0 flex-1 truncate">{navName(to)}</span>
-      <span className={cn("text-[13px] font-normal tabular-nums", on ? "text-primary-foreground" : "text-muted-foreground")}>{n ? num(n) : ""}</span>
+      <span className={cn("text-[13px] font-normal tabular-nums", on ? "" : "text-muted-foreground")}>{n ? num(n) : ""}</span>
     </button></li>
   )
 }
@@ -29,7 +30,7 @@ export function Kitaplik() {
   const { s, shown, counts } = useLists()
   const scroller = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState(false)
-  const nav: Nav = s.nav.kind === "home" ? { kind: "all" } : s.nav
+  const nav: Nav = s.nav, home = nav.kind === "home" && s.items.length > 0
   const covers = useMemo(() => {
     const m = new globalThis.Map<string, Item>()
     for (const i of s.items) if (i.cat && hasPic(i, s.pics) && !(m.get(i.cat)?.order! > i.order)) m.set(i.cat, i)
@@ -42,6 +43,7 @@ export function Kitaplik() {
         <h1 className="px-[22px] pt-5 pb-3 text-[19px] font-bold tracking-[-.02em]">Arşivim</h1>
         <nav aria-label="Bölümler" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           <ul>
+            <Row to={{ kind: "home" }}><House className={icon} /></Row>
             <Row to={{ kind: "all" }} n={counts.all}><Images className={icon} /></Row>
             <Row to={{ kind: "fav" }} n={counts.fav}><Heart className={icon} /></Row>
             <Row to={{ kind: "later" }} n={counts.later}><Clock className={icon} /></Row>
@@ -70,19 +72,20 @@ export function Kitaplik() {
         </nav>
         <div className="flex items-center justify-between border-t p-3"><LookSwitch className="bg-accent" /><AppMenu /></div>
       </aside>
-      <main id="scroll" ref={scroller} className="min-w-0 flex-1 overflow-y-auto px-5.5 pb-24">
-        <div className="sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 bg-background/95 px-5.5 py-4 backdrop-blur">
+      <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", home ? "bg-desk pb-8" : "pb-24")}>
+        <div className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
           <select aria-label="Bölüm" className="h-10 w-full rounded-md border bg-background px-3 font-medium md:hidden" value={JSON.stringify(nav)} onChange={e => go(JSON.parse(e.target.value))}>
-            {[...(["all", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
+            {[...(["home", "all", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
           </select>
-          <SearchBox className="min-w-40 flex-1" placeholder={nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
-          <Filters />
+          {home && <Today className="mr-auto" />}
+          <SearchBox className={cn("min-w-40", home ? "flex-1 bg-panel sm:max-w-72" : "flex-1")} placeholder={nav.kind === "home" || nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
+          {!home && <Filters />}
           <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
           <span className="flex gap-2 md:hidden"><LookSwitch /><AppMenu /></span>
         </div>
-        <Notices className="mb-4" />
-        {s.items.length > 0 && <Heading shown={shown} className="mb-1" />}
-        {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
+        <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
+        {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}
+        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
       </main>
       <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>
         {open && (

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Shuffle } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
-import { body, catName, hasPic, memories, now, navName, num, PLATFORMS, sameNav, set, sorted, surprise, title, who, useArchive, type Item, type Memory, type Nav } from "./archive"
+import { catName, hasPic, now, navName, num, PLATFORMS, sameNav, set, sorted, title, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Grid } from "./Grid"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
 import { Pic, VideoMark } from "./Pic"
+import { Masa, Today } from "./Masa"
 import { MapView } from "./MapView"
 import { People } from "./People"
 import { Stats } from "./Stats"
@@ -46,7 +47,7 @@ export function Sinema() {
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
   return (
     <div id="scroll" ref={scroller} className="relative h-full overflow-y-auto">
-      <header className={cn("z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4", PAD, home && s.items.length ? "absolute inset-x-0 top-0" : "sticky top-0 bg-background/95 backdrop-blur")}>
+      <header className={cn("z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4", PAD, "sticky top-0 bg-background/95 backdrop-blur")}>
         <h1 className="mr-2 text-2xl font-bold tracking-[-.03em]">Arşivim</h1>
         <Link to={{ kind: "home" }}>Ana sayfa</Link>
         <DropdownMenu>
@@ -79,8 +80,8 @@ export function Sinema() {
       {home ? (
         s.items.length ? (
           <>
-            <Hero items={s.items} pics={s.pics} />
-            <Notices className={cn("mb-7", PAD)} />
+            <Notices className={cn("mb-4", PAD)} />
+            <div className={cn("pt-1 pb-10", PAD)}><Today className="mb-4" /><Masa /></div>
             <main className="flex flex-col gap-8 pb-14">{shelves.map(x => <Shelf key={JSON.stringify(x.to)} {...x} />)}</main>
           </>
         ) : <><Notices className={PAD} /><Empty /></>
@@ -103,36 +104,6 @@ export function Sinema() {
   )
 }
 const Pick = ({ to, n }: { to: Nav; n: number }) => <DropdownMenuItem onSelect={() => go(to)}><span className="flex-1">{navName(to)}</span><span className="text-muted-foreground tabular-nums">{n ? num(n) : ""}</span></DropdownMenuItem>
-
-function Hero({ items, pics }: { items: Item[]; pics: Set<string> }) {
-  // Yenilenen liste, bakılan anıyı değiştirmesin diye yalnızca ilk açılışta ve sayı değişince seçilir.
-  const list = useMemo(() => memories(items, pics), [items.length, pics.size])
-  const [at, setAt] = useState(0), [extra, setExtra] = useState<Memory | null>(null)
-  const m = extra || list[at] || null
-  if (!m) return <div className="h-24" />
-  const i = m.item, head = title(i), rest = body(i).slice(body(i).indexOf(head) + head.length).replace(/#\S+/g, " ").replace(/(\s*[.•·_-]){2,}\s*/g, " ").trim()
-  const wide = i.platform === "x"
-  const next = () => (at + 1 < list.length ? setAt(at + 1) : setExtra(surprise()))
-  return (
-    <section aria-label="Geçmişten" className="relative mb-2 h-[520px] overflow-hidden">
-      <div key={i.id} className="absolute inset-0 animate-in duration-500 fade-in">
-        {/* Instagram ve YouTube resimleri küçük saklanır: büyütülmüş hâli bulanık zemin, kendisi sağda net durur. */}
-        <div className={cn("absolute inset-0", !wide && "scale-110 opacity-60 blur-2xl")}><Pic item={i} large={wide} plain /></div>
-        {!wide && <button type="button" tabIndex={-1} aria-hidden onClick={() => set({ open: i.id })} className={cn("absolute right-10 bottom-14 hidden overflow-hidden rounded-2xl shadow-2xl lg:block", i.platform === "youtube" ? "aspect-video w-[520px]" : "size-[360px]")}><Pic item={i} plain /></button>}
-      </div>
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(18,15,14,.88)_0%,rgba(18,15,14,.6)_42%,rgba(18,15,14,.1)_75%),linear-gradient(0deg,#120f0e_0%,rgba(18,15,14,0)_34%),linear-gradient(180deg,rgba(18,15,14,.75)_0%,rgba(18,15,14,0)_26%)]" />
-      <div className="absolute bottom-14 left-5 flex max-w-[calc(100%-2.5rem)] flex-col gap-3.5 sm:left-10 sm:max-w-[520px]">
-        <p className="font-semibold text-[#f0c8b8]">{m.label}</p>
-        <p className={cn("line-clamp-3 font-bold tracking-[-.03em] [overflow-wrap:anywhere]", head.length > 60 ? "text-[30px]/[1.15]" : "text-[44px]/[1.1]")}>{head}</p>
-        <p className="line-clamp-2 text-[#e4e0dd] [overflow-wrap:anywhere]">{rest && rest + " "}{who(i)}, {PLATFORMS[i.platform]}</p>
-        <div className="flex flex-wrap gap-2.5 pt-1">
-          <Button className="h-12 rounded-full px-6 text-[15px]" onClick={() => set({ open: i.id })}><ExternalLink className="size-4.5" />Aç</Button>
-          <Button variant="secondary" className="h-12 rounded-full bg-[#3c3633eb] px-5.5 text-[15px]" onClick={next}><Shuffle className="size-4.5" />Başka bir anı</Button>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function Shelf({ to, n, items }: { to: Nav; n: number; items: Item[] }) {
   const box = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null)

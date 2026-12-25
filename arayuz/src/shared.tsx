@@ -13,7 +13,7 @@ import { toast } from "sonner"
 export const keepForToast = (e: Event & { detail?: { originalEvent?: Event } }) => {
   if ((e.detail?.originalEvent?.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault()
 }
-export const go = (nav: Nav) => { set({ nav, picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
+export const go = (nav: Nav) => { set({ nav, ...(nav.kind === "home" && { q: "", platform: "" as const, list: "" as const, year: 0 }), picked: new Set(), open: null }); document.getElementById("scroll")?.scrollTo(0, 0) }
 
 /** Süzgeçlerden geçen gönderiler, açık bölümdekiler ve bölümlerin sayıları. */
 export function useLists() {
