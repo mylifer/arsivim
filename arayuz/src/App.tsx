@@ -31,7 +31,7 @@ export function App() {
   return (
     <>
       {sinema ? <Sinema /> : <Kitaplik />}
-      {s.settings.xShow && !s.open && !s.panel && <Passing />}
+      {s.settings.xShow && (!s.open || s.pane) && !s.panel && <Passing />}
       <ScanDialog />
       <CatsDialog />
       <SettingsDialog />

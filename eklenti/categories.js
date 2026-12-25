@@ -65,12 +65,13 @@ const Cat = (() => {
 
   /* Öğrenme: yeri belli gönderilerden (elle seçilen, hesap kuralı olan) hangi sözlerin hangi kategoride geçtiğini öğrenir.
      Bütünüyle bu bilgisayarda çalışır. Üretici olması, arayüz donmasın diye işin parça parça yapılabilmesi içindir. */
-  const sigOf = i => (i.text || "").length + "|" + (i.authorName || "");
+  const sigOf = i => (i.text || "").length + "|" + (i.authorName || "") + (i.topic ? "|" + i.topic : "");
   function features(i) {
     const t = norm(`${i.text || ""} ${nameOf(i)}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 1).slice(0, 150), out = new Set();
     for (const w of t) { out.add(w); if (w.length > 5) out.add(w.slice(0, 5) + "~"); }
     const a = norm(i.author || "").replace(/ /g, "");
     for (let n = 0; n + 4 <= a.length; n++) out.add("#" + a.slice(n, n + 4));
+    if (i.topic) out.add("@" + i.topic); // YouTube'un videoya verdiği konu
     return out;
   }
   // mind: yapay zekânın okuduğu gönderilerin anlam sayıları { at: kimlik -> sıra, vec }. Yoksa yalnızca yazıyla öğrenilir.

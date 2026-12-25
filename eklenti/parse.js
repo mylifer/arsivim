@@ -83,6 +83,7 @@ const Parse = (() => {
     if (!/\{learnmore\}\s*$/.test(text || "")) return null;
     return { why: /suspended|no longer exists/i.test(text) ? "account" : /limits who|protected/i.test(text) ? "private" : /deleted/i.test(text) ? "deleted" : "", author: text.match(/^This post from @(\w+)/i)?.[1] || "" };
   }
+  const needsDate = i => i.platform === "youtube" && !i.date && !i.dated && !i.gone && !i.hidden;
   const needsFill = i => i.platform === "x" && !i.author && !i.filled && !i.gone && !i.hidden && !xNote(i.text);
   // X'in başka sitelere gömülen gönderi verisi. Gönderi yoksa nedenini de söyler.
   function xEmbed(j) {
@@ -107,12 +108,13 @@ const Parse = (() => {
     }
     let j; try { j = JSON.parse(html.slice(from, end + 1)); } catch { return { state: "blocked" }; }
     const st = j.playabilityStatus || {}, t = [st.reason, ...(st.messages || []), JSON.stringify(st.errorScreen || "")].join(" ");
-    if (/not a bot/i.test(t)) return { state: "blocked" };
-    if (j.videoDetails?.shortDescription !== undefined) return { state: "ok", title: j.videoDetails.title || "", author: j.videoDetails.author || "", date: Date.parse(j.microformat?.playerMicroformatRenderer?.publishDate) || 0, desc: j.videoDetails.shortDescription.slice(0, 5000) };
+    const m = j.microformat?.playerMicroformatRenderer || {}, date = Date.parse(m.publishDate || html.match(/itemprop="datePublished" content="([^"]+)"/)?.[1]) || 0;
+    if (/not a bot/i.test(t)) return date ? { state: "ok", date } : { state: "blocked" };
+    if (j.videoDetails?.shortDescription !== undefined) return { state: "ok", title: j.videoDetails.title || "", author: j.videoDetails.author || "", date, topic: m.category || "", desc: j.videoDetails.shortDescription.slice(0, 5000) };
     if (/private/i.test(t)) return { state: "gone", why: "private" };
     if (/terminated|account.{0,40}closed/i.test(t)) return { state: "gone", why: "account" };
     if (st.status === "ERROR") return { state: "gone", why: /removed|copyright|violat/i.test(t) ? "deleted" : "" };
-    return { state: "ok" };
+    return { state: "ok", date };
   }
   // Gönderinin kendi sayfasının verisinden videonun adresi.
   function videoIn(body, item) {
@@ -267,5 +269,5 @@ const Parse = (() => {
 
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, rdItem, rdSub, rdList, rdNeeds, walk };
+  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, needsDate, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, rdItem, rdSub, rdList, rdNeeds, walk };
 })();

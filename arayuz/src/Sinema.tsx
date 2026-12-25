@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { cn } from "@/lib/utils"
 import { catName, hasPic, now, navName, num, PLATFORMS, sameNav, set, sorted, title, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
-import { Grid } from "./Grid"
+import { Posts } from "./Posts"
 import { AppMenu, BulkBar, Filters, LookSwitch } from "./menus"
 import { Pic, VideoMark } from "./Pic"
 import { Masa, Today } from "./Masa"
@@ -47,7 +47,7 @@ export function Sinema() {
   const open = s.open ? s.items.find(i => i.id === s.open) : undefined
   return (
     <div id="scroll" ref={scroller} className="relative h-full overflow-y-auto">
-      <header className={cn("z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4", PAD, "sticky top-0 bg-background/95 backdrop-blur")}>
+      <header data-bar className={cn("z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4", PAD, "sticky top-0 bg-background/95 backdrop-blur")}>
         <h1 className="mr-2 text-2xl font-bold tracking-[-.03em]">Arşivim</h1>
         <Link to={{ kind: "home" }}>Ana sayfa</Link>
         <DropdownMenu>
@@ -88,16 +88,16 @@ export function Sinema() {
       ) : (
         <main className={cn("pt-4 pb-24", PAD)}>
           <Notices className="mb-5" />
-          <Heading shown={shown} className="mb-3" />
+          <Heading shown={shown} className="mb-3" layouts />
           {nav.kind === "cat" && <Topics base={base} className="mb-3" />}
           <div className="mb-3 flex flex-wrap gap-2"><Filters /></div>
-          {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} captions /> : <Empty />}
+          {nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
         </main>
       )}
-      <Sheet open={!!open} onOpenChange={o => !o && set({ open: null })}>
+      <Sheet open={!!open && !s.pane} onOpenChange={o => !o && set({ open: null })}>
         <SheetContent className="w-[400px] gap-0 overflow-y-auto border-l bg-card p-5 pt-12 sm:max-w-[400px]" data-detail onPointerDownOutside={keepForToast} onOpenAutoFocus={e => e.preventDefault()}>
           <SheetTitle className="sr-only">Gönderi</SheetTitle><SheetDescription className="sr-only">Seçili gönderinin ayrıntıları</SheetDescription>
-          {open && <Detail item={open} />}
+          {open && !s.pane && <Detail item={open} />}
         </SheetContent>
       </Sheet>
       <BulkBar />

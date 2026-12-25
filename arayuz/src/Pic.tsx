@@ -21,7 +21,7 @@ function remote(i: Item, large: boolean) {
 }
 
 /** Gönderinin resmi. Resmi yoksa yazısı, kategorisinin renginde bir karede görünür. */
-export const Pic = memo(function Pic({ item, large = false, plain = false, className, onFail }: { item: Item; large?: boolean; plain?: boolean; className?: string; onFail?: () => void }) {
+export const Pic = memo(function Pic({ item, large = false, plain = false, className, onFail, onShape }: { item: Item; large?: boolean; plain?: boolean; className?: string; onFail?: () => void; /** Resim yüklenince eni bölü boyu */ onShape?: (r: number) => void }) {
   const ok = hasPic(item, now().pics), ig = item.platform === "instagram"
   const [src, setSrc] = useState(() => (!ok ? "" : ig || item.platform === "web" ? urls.get(item.id) || "" : remote(item, large)))
   const [bad, setBad] = useState(false)
@@ -35,7 +35,7 @@ export const Pic = memo(function Pic({ item, large = false, plain = false, class
     stored(item.id).then(u => on && setSrc(u))
     return () => { on = false }
   }, [item.id, item.thumb, item.gone, ok, ig, large])
-  if (ok && !bad) return <img src={src || undefined} alt="" draggable={false} onError={() => { if (src) fallBack() }} className={cn("block size-full bg-muted object-cover", !src && "opacity-0", className)} />
+  if (ok && !bad) return <img src={src || undefined} alt="" draggable={false} onLoad={onShape && (e => { const m = e.currentTarget; if (m.naturalHeight) onShape(m.naturalWidth / m.naturalHeight) })} onError={() => { if (src) fallBack() }} className={cn("block size-full bg-muted object-cover", !src && "opacity-0", className)} />
   if (plain) return <span className={cn("tile block size-full", className)} style={{ "--h": hue(item.cat || item.maybe) } as React.CSSProperties} />
   return (
     <TextCard item={item} large={large} className={className} />

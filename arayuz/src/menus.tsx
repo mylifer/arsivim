@@ -1,12 +1,12 @@
 import { useState } from "react"
-import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Pencil, Plus, Settings, Smartphone, Trash2, X } from "lucide-react"
+import { AppWindow, Download, Folder, ListTree, MoreHorizontal, Newspaper, PanelLeft, Pencil, Plus, Settings, Smartphone, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { backup, colName, newCollection, num, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Look, type State } from "./archive"
+import { backup, colName, newCollection, num, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type Look, type State } from "./archive"
 
 export function LookSwitch({ className }: { className?: string }) {
   const { look } = useArchive()
@@ -14,6 +14,18 @@ export function LookSwitch({ className }: { className?: string }) {
     <ToggleGroup type="single" value={look} onValueChange={v => v && set({ look: v as Look, open: null, picked: new Set() })} aria-label="Görünüm" className={"rounded-full bg-secondary p-1 " + (className || "")}>
       {([["kitaplik", "Kitaplık"], ["sinema", "Sinema"]] as const).map(([v, l]) => (
         <ToggleGroupItem key={v} value={v} className="h-8 rounded-full! px-3.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">{l}</ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+/** Gönderileri akış ya da liste olarak gösterir. */
+export function LayoutSwitch() {
+  const { layout } = useArchive()
+  return (
+    <ToggleGroup type="single" value={layout} onValueChange={v => { if (v) { localStorage.layout = v; set({ layout: v as Layout }) } }} aria-label="Gönderilerin dizilişi" className="rounded-full bg-secondary p-1">
+      {([["akis", "Akış", Newspaper], ["liste", "Liste", PanelLeft]] as const).map(([v, l, Icon]) => (
+        <ToggleGroupItem key={v} value={v} className="h-8 gap-1.5 rounded-full! px-3.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"><Icon className="size-4" aria-hidden />{l}</ToggleGroupItem>
       ))}
     </ToggleGroup>
   )

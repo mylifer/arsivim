@@ -9,7 +9,7 @@ export type Platform = "instagram" | "youtube" | "x" | "reddit" | "web"
 export type Item = {
   id: string; platform: Platform; url: string; text: string; author: string; authorName?: string
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
-  detail?: string; hidden?: boolean; filled?: number; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
+  detail?: string; hidden?: boolean; filled?: number; dated?: number; topic?: string; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; noTags?: string[]; cols?: string[]
   // classify() ekler:
@@ -19,7 +19,7 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; authorTags?: Record<string, string>; loose?: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
+  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 /** Anlamına göre aramanın hazırlığı: önce model iner ("down"), sonra gönderiler okunur ("read"). */
@@ -33,14 +33,16 @@ export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" 
 export type Look = "kitaplik" | "sinema"
 export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "mind"
 
+export type Layout = "akis" | "liste"
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; spot: Fill; mind: Mind
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; spot: Fill; mind: Mind
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: string; ownWindow: boolean
   look: Look; nav: Nav; /** Açık kategoride seçilen etiket */ tag: string; q: string; platform: "" | Platform; list: "" | "liked" | "saved"; sort: string; year: number; saved: Backup | null
   atlas: Atlas | null; where: Map<string, Place>
   open: string | null; picked: Set<string>; panel: Panel
+  /** Gönderiler akış mı liste mi; pane: listede seçilen gönderi sağda duruyor */ layout: Layout; pane: boolean
 }
 
 export const PLATFORMS: Record<Platform, string> = { instagram: "Instagram", youtube: "YouTube", x: "X", reddit: "Reddit", web: "Diğer siteler" }
@@ -50,9 +52,10 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
   reading: null, newVersion: "", ownWindow: false, look: localStorage.look === "sinema" ? "sinema" : "kitaplik", nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
+  layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
 }
 const subs = new Set<() => void>()
@@ -99,8 +102,8 @@ export async function learn() {
     do {
       more = false
       const { items, settings } = state, blocks: number = (await DB.get("meta", "anlam"))?.blocks || 0
-      const labels = hash("4" + JSON.stringify([settings.categories, settings.authorRules, blocks >> 3]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
-      const key = labels + hash(items.map(i => i.id + i.text.length + (i.authorName || "")).join())
+      const labels = hash("4" + JSON.stringify([settings.categories, settings.authorRules, blocks >> 3, items.reduce((n, i) => n + +!!i.topic, 0) >> 10]) + items.map(i => i.manualCat ? i.id + i.manualCat : "").join(""))
+      const key = labels + hash(items.map(i => i.id + i.text.length + (i.authorName || "") + (i.topic || "")).join())
       if (!items.length || key === learnedKey) break
       const cache = guesses
       if (modelKey !== labels) { model = await pieces(Cat.learn(settings, items, cache, blocks ? await meanings(blocks) : null)); modelKey = labels }
@@ -635,6 +638,7 @@ async function applyLive(live: Live[]) {
 }
 const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
 const askSpots = async () => set({ spot: await browser.runtime.sendMessage({ type: "spot?" }) })
+const askDates = async () => set({ dates: await browser.runtime.sendMessage({ type: "dates?" }) })
 const askFill = async () => set({ fill: await browser.runtime.sendMessage({ type: "fill?" }) })
 export const FILL_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*"]
 /** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
@@ -642,6 +646,16 @@ export async function turnFill(on: boolean) {
   if (on && !(await browser.permissions.request({ origins: FILL_HOSTS }))) return void toast("İzin verilmediği için eski tweet’ler tamamlanmayacak.")
   await saveSettings({ fillOn: on })
   browser.runtime.sendMessage({ type: "fillNow" }).catch(() => {})
+}
+export async function turnDates(on: boolean) {
+  await saveSettings({ ytDates: on })
+  browser.runtime.sendMessage({ type: "datesNow" }).catch(() => {})
+}
+const clock = (t: number) => new Date(t).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })
+export function datesText(f: Fill) {
+  if (f.until > Date.now()) return `YouTube ara verdirdi, ${clock(f.until)} gibi kendiliğinden devam edecek. ${num(f.left)} video kaldı.`
+  const mins = (f.left * 2.5) / 60
+  return `YouTube tarihleri alınıyor: ${num(f.left)} video kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
 }
 export function fillText(f: Fill) {
   if (f.until > Date.now()) return `X ara verdirdi, ${new Date(f.until).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })} gibi kendiliğinden devam edecek. ${num(f.left)} tweet kaldı.`
@@ -662,6 +676,7 @@ export function start() {
     if (m.type === "update") checkUpdate()
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })
+    if (m.type === "dates" && !document.hidden) set({ dates: m.state })
     if (m.type === "mind") { if (!document.hidden) set({ mind: m.state }); if (!m.state.phase && !m.state.error) learn() }
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
@@ -669,12 +684,12 @@ export function start() {
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
-    askFill()
+    askFill(); askDates()
     askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askMind(); askLive().then(autoUpdate) })
+  load().then(() => { loadReading(); checkUpdate(); loadSaved(); askFill(); askDates(); askMind(); askLive().then(autoUpdate) })
 }

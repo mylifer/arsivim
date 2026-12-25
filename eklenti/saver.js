@@ -29,7 +29,7 @@ async function xPublic(i) {
   return Parse.xEmbed(await r.json());
 }
 async function ytPublic(i) {
-  const r = await fetch(`https://www.youtube.com/watch?hl=en&v=${encodeURIComponent(i.id.slice(8))}`, { ...plain, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  const r = await fetch(`https://www.youtube.com/watch?hl=en&ucbcb=1&v=${encodeURIComponent(i.id.slice(8))}`, { ...plain, cache: "no-store", signal: AbortSignal.timeout(20000) });
   return r.ok ? Parse.ytPage(await r.text()) : { state: "blocked" };
 }
 

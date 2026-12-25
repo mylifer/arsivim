@@ -5,8 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils"
 import { hasPic, lacksPic, navName, newCollection, num, sameNav, set, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
-import { Grid, nav as walk } from "./Grid"
-import { AppMenu, BulkBar, Filters, LookSwitch, NameDialog } from "./menus"
+import { Posts, nav as walk } from "./Posts"
+import { AppMenu, BulkBar, Filters, LayoutSwitch, LookSwitch, NameDialog } from "./menus"
 import { Masa, Today } from "./Masa"
 import { Pic } from "./Pic"
 import { MapView } from "./MapView"
@@ -76,23 +76,24 @@ export function Kitaplik() {
         <div className="flex items-center justify-between border-t p-3"><LookSwitch className="bg-accent" /><AppMenu /></div>
       </aside>
       <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", home ? "bg-desk pb-8" : "pb-24")}>
-        <div className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
+        <div data-bar className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
           <select aria-label="Bölüm" className="h-10 w-full rounded-md border bg-background px-3 font-medium md:hidden" value={JSON.stringify(nav)} onChange={e => go(JSON.parse(e.target.value))}>
             {[...(["home", "all", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
           </select>
           {home && <Today className="mr-auto" />}
           <SearchBox className={cn("min-w-40", home ? "flex-1 bg-panel sm:max-w-72" : "flex-1")} placeholder={nav.kind === "home" || nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
           {!home && <Filters />}
+          {shown.length > 0 && !home && nav.kind !== "map" && nav.kind !== "people" && nav.kind !== "stats" && <LayoutSwitch />}
           <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
           <span className="flex gap-2 md:hidden"><LookSwitch /><AppMenu /></span>
         </div>
         <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
         {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}
         {nav.kind === "cat" && <Topics base={base} className="mt-1 mb-3" />}
-        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Grid items={shown} scroller={scroller} /> : <Empty />}
+        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
       </main>
-      <Dialog open={!!open} onOpenChange={o => !o && set({ open: null })}>
-        {open && (
+      <Dialog open={!!open && !s.pane} onOpenChange={o => !o && set({ open: null })}>
+        {open && !s.pane && (
           <DialogContent data-detail onPointerDownOutside={keepForToast} onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}
             className={cn("block overflow-visible p-0 outline-none [&>[data-slot=dialog-close]]:z-10 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-8 [&>[data-slot=dialog-close]]:place-items-center [&>[data-slot=dialog-close]]:rounded-full", hasPic(open, s.pics) || lacksPic(open) || s.videos.has(open.id) ? "sm:max-w-[min(1080px,calc(100vw-9rem))]" : "sm:max-w-lg")}>
             <DialogTitle className="sr-only">Gönderi</DialogTitle><DialogDescription className="sr-only">Seçili gönderinin ayrıntıları</DialogDescription>

@@ -33,8 +33,8 @@ const GONE = {
   "": "Silinmiş ya da gizlenmiş olabilir.", deleted: "Gönderi silinmiş.", account: "Paylaşan hesap kapanmış ya da askıya alınmış.",
   private: "Gizliye alınmış, yeniden açılabilir. Ayda bir yeniden bakılır.",
 }
-/** wide: resim solda büyük, bilgiler sağda. */
-export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }) {
+/** wide: resim solda büyük, bilgiler sağda. pane: listenin yanındaki geniş sütun. */
+export function Detail({ item: i, wide = false, pane = false }: { item: Item; wide?: boolean; pane?: boolean }) {
   const s = useArchive()
   const [full, setFull] = useState(false)
   const [note, setNote] = useState(i.note || "")
@@ -68,7 +68,7 @@ export function Detail({ item: i, wide = false }: { item: Item; wide?: boolean }
   const info = (
     <div className={cn("flex flex-col gap-4", wide && "min-h-0 overflow-y-auto p-6 pt-14")}>
       {live && !wide && <div className="h-105 overflow-hidden rounded-xl border"><FromX item={i} /></div>}
-      {pic && !live && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : "h-75")}><Media item={i} /></div>}
+      {pic && !live && !wide && <div className={cn("relative overflow-hidden rounded-xl", i.platform === "youtube" ? "aspect-video" : pane ? "h-[min(56vh,560px)] bg-muted" : "h-75")}><Media item={i} className={pane ? "object-contain" : undefined} /></div>}
       <div>
         <p className={cn("text-lg leading-snug font-semibold tracking-[-.01em] [overflow-wrap:anywhere]", !full && "line-clamp-4")}>{full ? null : head}</p>
         {full && <p className="max-h-72 overflow-y-auto text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>}

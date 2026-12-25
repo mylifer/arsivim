@@ -3,8 +3,8 @@ import { Search, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { bare, corrected, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
-import { CollectionActions } from "./menus"
+import { bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
+import { CollectionActions, LayoutSwitch } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
 import { toast } from "sonner"
@@ -72,7 +72,7 @@ export function Topics({ base, className }: { base: Item[]; className?: string }
     </div>
   )
 }
-export function Heading({ shown, className }: { shown: Item[]; className?: string }) {
+export function Heading({ shown, className, layouts }: { shown: Item[]; className?: string; layouts?: boolean }) {
   const s = useArchive(), { nav, picked, q } = s, rank = meant(s)
   const fixed = useMemo(() => (q ? corrected(s) : ""), [q, s.items])
   return (
@@ -83,7 +83,9 @@ export function Heading({ shown, className }: { shown: Item[]; className?: strin
       {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
       {nav.kind === "acc" && <AccountCat id={nav.id} name={navName(nav)} />}
-      {shown.length > 0 && !picked.size && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
+      {shown.length > 0 && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && <>
+        {!picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}
+        {layouts && <LayoutSwitch />}</>}
     </div>
   )
 }
@@ -122,7 +124,8 @@ export function Empty() {
 
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
-  const { reading: r, newVersion, live, settings, items, fill, mind } = useArchive()
+  const { reading: r, newVersion, live, settings, items, fill, dates, mind } = useArchive()
+  const undated = useMemo(() => (settings.ytDates === undefined ? items.filter(Parse.needsDate).length : 0), [items, settings.ytDates]), askDates = undated > 20, busyDates = !!settings.ytDates && dates.on && dates.left > 0
   const missing = useMemo(() => (settings.fillOn === undefined ? items.filter(Parse.needsFill).length : 0), [items, settings.fillOn])
   const ask = missing > 100, permit = !!settings.fillOn && fill.error === "izin", busyFill = !!settings.fillOn && fill.on && fill.left > 0
   const thinking = !!settings.mindOn && ((mind.phase !== "" && mind.left > 20) || !!mind.error)
@@ -133,7 +136,7 @@ export function Notices({ className }: { className?: string }) {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking) return null
+  if (!r && !newVersion && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking && !askDates && !busyDates) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -148,6 +151,11 @@ export function Notices({ className }: { className?: string }) {
       {ask && <div className={box}><span className="min-w-60 flex-1">X’ten gelen {num(missing)} eski beğeninin kime ait olduğu bilinmiyor. Arşivim hesap adlarını arka planda X’ten alabilir, kategoriler de buna göre düzelir. X’e yalnızca tweet numaraları gider, hesabın gitmez.</span>
         <Button size="sm" id="fillYes" onClick={() => turnFill(true)}>Tamamla</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ fillOn: false })}>Şimdi değil</Button></div>}
+      {askDates && <div className={box}><span className="min-w-60 flex-1">YouTube listelerinde tarih yazmıyor, {num(undated)} videonun tarihi boş. Arşivim yayın tarihlerini videoların sayfasından arka planda alabilir. YouTube’a yalnızca video adresleri gider, hesabın gitmez.</span>
+        <Button size="sm" id="datesYes" onClick={() => turnDates(true)}>Tarihleri al</Button>
+        <Button size="sm" variant="ghost" onClick={() => saveSettings({ ytDates: false })}>Şimdi değil</Button></div>}
+      {busyDates && <div id="datesNow" className={box}><span className="min-w-60 flex-1">{datesText(dates)}</span>
+        <Button size="sm" variant="outline" onClick={() => turnDates(false)}>Durdur</Button></div>}
       {permit && <div className={box}><span className="min-w-60 flex-1">X eski yolu kapattığı için hesap adları artık X’in başka bir adresinden alınıyor. Bunun için bir kez daha izin vermen gerekiyor.</span>
         <Button size="sm" id="fillPermit" onClick={() => turnFill(true)}>İzin ver</Button>
         <Button size="sm" variant="ghost" onClick={() => turnFill(false)}>Vazgeç</Button></div>}
@@ -159,7 +167,7 @@ export function Notices({ className }: { className?: string }) {
       {pics && <div className={box}><span className="min-w-60 flex-1">Eski X beğenilerinin resimleri arşivinde yok. İzin verirsen ekranına gelen tweet’lerin resimleri sırayla X’ten gelir ve arşivinde kalır. X hangi tweet’lere baktığını görebilir.</span>
         <Button size="sm" id="showYes" onClick={() => turnShow(true)}>Resimleri getir</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ xShow: false })}>Şimdi değil</Button></div>}
-      {offer && !ask && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
+      {offer && !ask && !askDates && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
         <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
         <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>
