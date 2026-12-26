@@ -7,20 +7,22 @@ import { execFileSync } from "node:child_process";
 // Mozilla'nın denetçisine not. En çok 3.000 karakter olabilir, uzunu geri çevrilir.
 const NOTE = [
   "Personal add-on. It reads the user's own liked/saved lists on Instagram, X, YouTube and Reddit during a scan into IndexedDB. The archive is never sent anywhere. All code is bundled.",
-  "Everything below is off until the user turns it on or presses the button, uses optional permissions and sends no cookies unless stated.",
+  "Everything below is off until the user turns it on, uses optional permissions and sends no cookies unless stated.",
   "Version check: hourly GET of this repository's latest release at api.github.com, no user data.",
   "Checking (Instagram embed page, YouTube and X oEmbed): whether a saved post still exists.",
-  "Map: drawn from bundled data (arayuz/harita/veri.mjs), places matched locally. After Sokakları aç (also the optional websiteContent data permission), short place strings found in posts (street or building plus city, never the post) are looked up at Nominatim, under 1 per second, cached (finder.js); map tiles, fonts and styles come from tiles.openfreemap.org via the unmodified maplibre-gl 6 npm package (ui/harita).",
+  "Map: drawn from bundled data (arayuz/harita/veri.mjs), places matched locally. After Sokakları aç (also the optional websiteContent data permission), short place strings found in posts (street plus city, never the post) are looked up at Nominatim, under 1 per second (finder.js); map tiles come from tiles.openfreemap.org via the unmodified maplibre-gl 6 npm package (ui/harita).",
   "Categories: a small linear model trained locally on the user's sorted posts (categories.js).",
   "Media saving (saver.js): pictures/videos of the user's saved posts into IndexedDB; without a public address the post is opened once in a background tab. Play button: X/Instagram videos stream in a video element; YouTube plays in its embed iframe (www.youtube-nocookie.com; position and end arrive by postMessage), where webRequest adds the Referer YouTube requires, only for the add-on's own frame.",
   "Account names (filler.js): old liked posts are looked up by number at the official X oEmbed endpoint. YouTube dates (dater.js): the public page of each saved video is read without cookies for its date.",
-  "Old X pictures (X’ten göster, Resimleri getir): the post the user opens, and picture-less old posts visible on screen (one at a time), load in the official X embed iframe (platform.twitter.com/embed/Tweet.html, dnt=true); no remote script runs in the extension page. The response that iframe receives is read with filterResponseData, only when the top frame is the add-on page, to store that picture locally.",
-  "Reddit (after Al on a Reddit row): in the scan tab the content script requests the user's own saved and upvoted lists as JSON from www.reddit.com with the user's session, one request per 1.5 seconds; pictures come from redd.it.",
-  "Search by meaning (mind.js, anlam.js): only after the user presses Kur, a fixed revision of the paraphrase-multilingual-MiniLM-L12-v2 ONNX model and its vocabulary (data only, SHA-256 checked) are downloaded once from huggingface.co. All inference runs locally in a worker with the bundled, unmodified onnxruntime-web 1.31.1 and @huggingface/tokenizers 0.2.0 (npm, arayuz/anlam.mjs); no post or query is sent.",
+  "Old X pictures (X’ten göster, Resimleri getir): the opened post and old posts visible on screen, one at a time, load in the official X embed iframe (platform.twitter.com/embed/Tweet.html, dnt=true). The iframe response is read with filterResponseData, only when the top frame is the add-on page, to store that picture locally.",
+  "Reddit (after Al on a Reddit row): in the scan tab the user's own saved and upvoted lists are requested as JSON from www.reddit.com with the user's session; pictures come from redd.it.",
+  "Search by meaning (mind.js, anlam.js): only after the user presses Kur, a fixed revision of the paraphrase-multilingual-MiniLM-L12-v2 ONNX model and vocabulary (data only, SHA-256 checked) are downloaded once from huggingface.co. All inference runs locally in a worker with the bundled, unmodified onnxruntime-web 1.31.1 and @huggingface/tokenizers 0.2.0 (npm, arayuz/anlam.mjs); no post or query is sent.",
   "Context menu item: reads the current page (activeTab) only when picked. Picture text recognition: bundled Tesseract.js 7.0.0 (npm, unmodified, arayuz/okuma.mjs), all local.",
   "Build: only eklenti/ui is built (React, Tailwind CSS, shadcn/ui): run `npm ci && npm run build` in arayuz/ with Node 22. All other files are the source as is.",
 ].join("\n");
-if (NOTE.length > 3000) throw new Error(`Denetçi notu çok uzun: ${NOTE.length}`);
+// Mozilla satır sonlarını iki karakter sayar.
+const noteSize = NOTE.replace(/\n/g, "\r\n").length;
+if (noteSize > 3000) throw new Error(`Denetçi notu çok uzun: ${noteSize}`);
 
 const { AMO_KEY, AMO_SECRET, GITHUB_REPOSITORY, GITHUB_OUTPUT, AMO_BASE = "https://addons.mozilla.org", WAIT_MINUTES = "30", POLL_SECONDS = "15" } = process.env;
 if (!AMO_KEY || !AMO_SECRET) {
