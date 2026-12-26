@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { backup, colName, newCollection, num, lookForUpdate, patch, PLATFORMS, remove, saveSettings, set, setCat, toggleIn, useArchive, type Item, type Layout, type State } from "./archive"
+import { go } from "./shared"
 
 /** Gönderileri akış ya da liste olarak gösterir. */
 export function LayoutSwitch() {
@@ -77,7 +78,7 @@ export function AppMenu({ children }: { children?: React.ReactNode }) {
       <DropdownMenuTrigger asChild>{children || <Button variant="ghost" size="icon-lg" aria-label="Diğer"><MoreHorizontal className="size-5" /></Button>}</DropdownMenuTrigger>
       <DropdownMenuContent align={children ? "start" : "end"} className="min-w-60">
         <DropdownMenuItem onSelect={() => set({ panel: "cats" })}><ListTree />Kategorileri düzenle</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => set({ panel: "settings" })}><Settings />Ayarlar</DropdownMenuItem>
+        {!children && <DropdownMenuItem onSelect={() => go({ kind: "settings" })}><Settings />Ayarlar</DropdownMenuItem>}
         <DropdownMenuItem onSelect={backup}><Download />Yedek indir</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => set({ panel: "phone" })}><Smartphone />Telefona aktar</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => browser.runtime.sendMessage({ type: "ownWindow", on: !ownWindow })}><AppWindow />{ownWindow ? "Firefox sekmesinde aç" : "Ayrı pencerede aç"}</DropdownMenuItem>

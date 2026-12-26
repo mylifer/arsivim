@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, MonitorPlay, MoreHorizontal, NotebookPen, Plus, Shapes, Users } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, MonitorPlay, MoreHorizontal, NotebookPen, Plus, Settings as Gear, Shapes, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
@@ -11,6 +11,7 @@ import { Masa, Today } from "./Masa"
 import { Pic } from "./Pic"
 import { MapView } from "./MapView"
 import { People } from "./People"
+import { Settings } from "./Settings"
 import { Stats } from "./Stats"
 import { Videos } from "./Videos"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, Topics, useLists } from "./shared"
@@ -31,7 +32,7 @@ export function Kitaplik() {
   const { s, base, shown, counts } = useLists()
   const scroller = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState(false)
-  const nav: Nav = s.nav, home = nav.kind === "home" && s.items.length > 0
+  const nav: Nav = s.nav, prefs = nav.kind === "settings", home = nav.kind === "home" && s.items.length > 0, desk = home || prefs
   const covers = useMemo(() => {
     const m = new globalThis.Map<string, Item>()
     for (const i of s.items) if (i.cat && hasPic(i, s.pics) && !(m.get(i.cat)?.order! > i.order)) m.set(i.cat, i)
@@ -75,24 +76,24 @@ export function Kitaplik() {
             <li><button type="button" onClick={() => setNaming(true)} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60"><Plus className={icon} />Yeni koleksiyon</button></li>
           </ul>
         </nav>
-        <div className="border-t p-3"><AppMenu><Button variant="ghost" className="h-9 w-full justify-start gap-2.5 px-2.5"><MoreHorizontal className="size-4" />Menü</Button></AppMenu></div>
+        <div className="border-t p-3"><ul><Row to={{ kind: "settings" }}><Gear className={icon} /></Row></ul><AppMenu><Button variant="ghost" className="h-9 w-full justify-start gap-2.5 px-2.5"><MoreHorizontal className="size-4" />Menü</Button></AppMenu></div>
       </aside>
-      <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", home ? "bg-desk pb-8" : "pb-24")}>
-        <div data-bar className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
+      <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", desk ? "bg-desk pb-8" : "pb-24")}>
+        <div data-bar className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", desk ? "bg-desk/95" : "bg-background/95")}>
           <select aria-label="Bölüm" className="h-10 w-full rounded-md border bg-background px-3 font-medium md:hidden" value={JSON.stringify(nav)} onChange={e => go(JSON.parse(e.target.value))}>
-            {[...(["home", "all", "videos", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
+            {[...(["home", "all", "videos", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats", "settings"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
           </select>
           {home && <Today className="mr-auto" />}
-          <SearchBox className={cn("min-w-40", home ? "flex-1 bg-panel sm:max-w-72" : "flex-1")} placeholder={nav.kind === "home" || nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
+          {prefs ? <h2 className="mr-auto text-[30px] leading-tight font-bold tracking-[-.035em]">Ayarlar</h2> : <><SearchBox className={cn("min-w-40", home ? "flex-1 bg-panel sm:max-w-72" : "flex-1")} placeholder={nav.kind === "home" || nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
           {!home && <Filters />}
           {shown.length > 0 && !home && nav.kind !== "map" && nav.kind !== "people" && nav.kind !== "stats" && nav.kind !== "videos" && <LayoutSwitch />}
-          <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
+          <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button></>}
           <span className="flex gap-2 md:hidden"><AppMenu /></span>
         </div>
-        <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
-        {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}
+        {!prefs && <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />}
+        {s.items.length > 0 && !desk && <Heading shown={shown} className="mb-1" />}
         {nav.kind === "cat" && <Topics base={base} className="mt-1 mb-3" />}
-        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : nav.kind === "videos" && shown.length ? <Videos items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
+        {prefs ? <Settings /> : home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : nav.kind === "videos" && shown.length ? <Videos items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
       </main>
       <Dialog open={!!open && !s.pane} onOpenChange={o => !o && set({ open: null })}>
         {open && !s.pane && (

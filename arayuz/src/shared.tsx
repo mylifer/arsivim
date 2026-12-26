@@ -193,7 +193,7 @@ export function Notices({ className }: { className?: string }) {
         <Button size="sm" id="showYes" onClick={() => turnShow(true)}>Resimleri getir</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ xShow: false })}>Şimdi değil</Button></div>}
       {offer && !ask && !askDates && !askLinks && !askEyes && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
-        <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
+        <Button size="sm" onClick={() => go({ kind: "settings" })}>Ayarlara bak</Button>
         <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>
         <Button size="sm" variant="outline" onClick={() => set({ panel: "scan" })}>Taramayı göster</Button></div>}

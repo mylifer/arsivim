@@ -8,7 +8,6 @@ import { MindDialog } from "./MindDialog"
 import { PhoneDialog } from "./PhoneDialog"
 import { ReviewDialog } from "./ReviewDialog"
 import { ScanDialog } from "./ScanDialog"
-import { SettingsDialog } from "./SettingsDialog"
 
 /** Arşiv okunurken boş sayfa yerine uygulamanın iskeleti durur. */
 function Opening() {
@@ -40,7 +39,6 @@ export function App() {
       {s.settings.xShow && (!s.open || s.pane) && !s.panel && <Passing />}
       <ScanDialog />
       <CatsDialog />
-      <SettingsDialog />
       {s.panel === "phone" && <PhoneDialog />}
       {s.panel === "mind" && <MindDialog />}
       {s.panel === "review" && <ReviewDialog onClose={() => set({ panel: null })} />}

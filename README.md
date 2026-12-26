@@ -66,14 +66,14 @@ Sol alttaki "Menü"de duran "Telefona aktar", arşivinin telefonda açılan bir 
 
 ## Silinen gönderiler
 
-Sol alttaki "Menü"de duran Ayarlar'dan açılır:
+Sol alttaki Ayarlar'dan açılır:
 
-- **Silinen gönderileri işaretle:** Artık açılmayanları bulur, site söylüyorsa nedenini de yazar (silinmiş, gizliye alınmış, hesap kapanmış).
+- **Silinenleri işaretle:** Artık açılmayanları bulur, site söylüyorsa nedenini de yazar (silinmiş, gizliye alınmış, hesap kapanmış).
 - **Büyük resimleri sakla:** Resimleri tam boy, YouTube videolarının açıklamasını yazı olarak saklar.
-- **YouTube tarihlerini al:** YouTube'un liste sayfalarında tarih yoktur. Açarsan yayın tarihi, açıklama ve konu videoların sayfasından arka planda ve çerezsiz alınır; YouTube'a yalnızca video adresleri gider.
+- **YouTube tarihleri:** YouTube'un liste sayfalarında tarih yoktur. Açarsan yayın tarihi, açıklama ve konu videoların sayfasından arka planda ve çerezsiz alınır; YouTube'a yalnızca video adresleri gider.
 - **Eski tweet'leri tamamla:** X arşiv dosyasından gelen beğenilerin hesap adlarını arka planda X'in resmî gömme hizmetinden alır, kategoriler de buna göre düzelir. X'e yalnızca tweet numaraları gider.
-- **Bağlantıların başlıklarını al:** Tweet'lerde paylaşılan haber, yazı ve videoların başlığını gönderinin altında gösterir ve aramaya katar; kategoriler de bundan yararlanır. Bağlantılar her siteye gidebildiği için Firefox bütün siteler için izin sorar. Sayfalar çerezsiz okunur, yalnızca başlığı ve kısa özeti saklanır. O siteler bilgisayarının internet adresini görebilir.
-- **Resimleri tanıma:** Kedi, deniz, pizza, ekran görüntüsü gibi yaygın şeyleri resimlerden tanır. "kedi" yazınca yazısı olmayan kedi resimleri de çıkar, kategorisiz kalanların bir kısmı yerini bulur. Bir kez 63 MB iner, resimlerine bilgisayarında bir kez bakar; resimlerin hiçbir yere gönderilmez. Arada yanılabilir. Resmi arşivinde olmayan silinmiş gönderiler tanınamaz.
+- **Bağlantı başlıkları:** Tweet'lerde paylaşılan haber, yazı ve videoların başlığını gönderinin altında gösterir ve aramaya katar; kategoriler de bundan yararlanır. Bağlantılar her siteye gidebildiği için Firefox bütün siteler için izin sorar. Sayfalar çerezsiz okunur, yalnızca başlığı ve kısa özeti saklanır. O siteler bilgisayarının internet adresini görebilir.
+- **Resimlerde ne olduğunu tanı:** Kedi, deniz, pizza, ekran görüntüsü gibi yaygın şeyleri resimlerden tanır. "kedi" yazınca yazısı olmayan kedi resimleri de çıkar, kategorisiz kalanların bir kısmı yerini bulur. Bir kez 63 MB iner, resimlerine bilgisayarında bir kez bakar; resimlerin hiçbir yere gönderilmez. Arada yanılabilir. Resmi arşivinde olmayan silinmiş gönderiler tanınamaz.
 - **Anlamına göre arama:** Kelimeler birebir geçmese de ilgili gönderileri bulur. Bir şey arayıp "Anlamına göre ara"ya bas. İlk seferde bilgisayarına küçük bir yapay zekâ kurulur (130 MB) ve gönderilerin arka planda bir kez okunur. Sonra yalnızca düğmeye bastığında ve yeni gönderi gelince çalışır. Yazıların ve aramaların hiçbir yere gönderilmez.
 - **Resimlerdeki yazıları oku:** Resmin içinde yazanlar da aramada bulunur. Bilgisayarında okunur, hiçbir yere gönderilmez.
 - **Videoyu burada izle:** Gönderiyi açıp resmin üstündeki ▶ düğmesine bas. Video kendi sitesinden oynar, bilgisayarına yazılmaz. YouTube videoları YouTube'un çerezsiz oynatıcısında açılır; ilk seferinde Firefox izin sorar ve YouTube'a uygulamanın adı ("arsivim.local") gider. Silinmiş, gizlenmiş ya da sahibi başka yerde oynatılmasına izin vermemiş videolar açılmaz. Reddit videoları kendi sitesinde açılır.
@@ -81,19 +81,19 @@ Sol alttaki "Menü"de duran Ayarlar'dan açılır:
 
 ⋯ menüsündeki "Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
 
-## Başka bilgisayarda da kullanmak
+## Başka bilgisayarda da kullanmak (yakında)
 
-Ayarlar'daki "Google Drive ile eşitle" satırında "Bağlan"a bas, Google hesabını seç. Gönderilerin, ayarların, taramaların, resimlerin ve yapay zekânın okudukları Drive'ındaki "Arşivim" klasörüne gider. Yeni bilgisayarda Arşivim'i kurup "Google Drive'dan getir"e basınca hepsi oraya iner. Sonra iki bilgisayar birbirini kendiliğinden günceller; ikisinde ayrı ayrı yaptığın değişiklikler birleştirilir. Arşivim yalnızca kendi oluşturduğu dosyaları görebilir, Drive'ındaki öteki dosyaları göremez. Drive'ında 1,5 GB'tan az yer kalırsa yeni resimler gönderilmez.
+Ayarlar'daki "Google Drive ile eşitle" kartında "Bağlan"a bas, Google hesabını seç. Gönderilerin, ayarların, taramaların, resimlerin ve yapay zekânın okudukları Drive'ındaki "Arşivim" klasörüne gider. Yeni bilgisayarda Arşivim'i kurup "Google Drive'dan getir"e basınca hepsi oraya iner. Sonra iki bilgisayar birbirini kendiliğinden günceller; ikisinde ayrı ayrı yaptığın değişiklikler birleştirilir. Arşivim yalnızca kendi oluşturduğu dosyaları görebilir, Drive'ındaki öteki dosyaları göremez. Drive'ında 1,5 GB'tan az yer kalırsa yeni resimler gönderilmez.
 
 ## Yedek
 
-Google Drive'a bağlı değilsen verilerin yalnızca bu Firefox'ta durur ve eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin.
+Google Drive'a bağlı değilsen verilerin yalnızca bu Firefox'ta durur ve eklentiyi kaldırırsan silinir. Sol alttaki Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin.
 
-Altındaki "Resimleri ve videoları da yedekle" anahtarı, arşivindeki bütün resimleri ve sakladığın videoları aynı klasöre ayrı zip dosyaları olarak yazar. Sonraki haftalarda yalnızca yeni gelenler eklenir, bu yüzden eski zip dosyalarını silme. Geri yüklemek için dosyaların hepsini "Yenileri al" penceresinden ekle.
+Yanındaki "Yedeğe resimleri de kat" anahtarı, arşivindeki bütün resimleri ve sakladığın videoları aynı klasöre ayrı zip dosyaları olarak yazar. Sonraki haftalarda yalnızca yeni gelenler eklenir, bu yüzden eski zip dosyalarını silme. Geri yüklemek için dosyaların hepsini "Yenileri al" penceresinden ekle.
 
 ## Kendiliğinden yapılanlar
 
-Sol alttaki "Menü"de duran **Ayarlar**'dan yönetilir:
+Sol alttaki **Ayarlar**'dan yönetilir:
 
 - **Yeni beğeniler:** Arşivim'i açtığında son bakışın üstünden 3 gün geçtiyse yenileri kendisi alır. Önce haber verir, "Şimdi değil" diyebilirsin.
 - **Silinen gönderiler:** Gönderilerin hâlâ yerinde olup olmadığına platformun kendisinden, giriş bilgilerin gönderilmeden bakılır. Yazıları ve küçük resimleri arşivinde kalır, videolar saklanmaz.

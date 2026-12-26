@@ -36,8 +36,8 @@ export type Source = { key: string; url(s: Settings): string; platform: Platform
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
-export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "videos" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
-export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "mind"
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "videos" | "stats" | "map" | "people" | "settings" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
+export type Panel = null | "scan" | "cats" | "review" | "phone" | "mind"
 
 export type Layout = "akis" | "liste"
 export type State = {
@@ -330,6 +330,7 @@ export function navName(n: Nav) {
     case "stats": return "İstatistikler"
     case "map": return "Harita"
     case "people": return "Hesaplar"
+    case "settings": return "Ayarlar"
     case "acc": { const i = state.items.find(i => Cat.authorKey(i) === n.id); return i ? i.authorName || who(i) : "Hesap" }
     case "place": { const p = placeById(n.id, state.atlas); return p ? label(p) : "Harita" }
     case "cat": return catName(n.id)
@@ -442,7 +443,7 @@ export async function turnEyes(on: boolean) {
   browser.runtime.sendMessage({ type: "eyesNow" }).catch(() => {})
 }
 /* ---------- Bulut ---------- */
-const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
+export const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
 /** Ayarlar buluttan gelir ama Firefox izinleri gelmez: açık olan özelliklerin bu bilgisayarda eksik izinleri. */
 async function lacking(s: Settings) {
   const { origins = [], permissions = [] } = await browser.permissions.getAll()

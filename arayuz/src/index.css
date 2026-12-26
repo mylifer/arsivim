@@ -18,7 +18,7 @@
   --destructive: #b3261e; --ok: #1f6b4f; --warn: #8a5300;
   --border: #dcdfdb; --input: #d3d7d2; --ring: #1f6b4f;
   --sidebar: #ffffff; --bar: #2e8a67;
-  --desk: #edf0ec; --panel: #ffffff; --tint: #dcebe3; --ask: #1f6b4f; --mark: #1f6b4f; --soft: #9cc4b1;
+  --desk: #edf0ec; --panel: #ffffff; --tint: #dcebe3; --ask: #1f6b4f; --mark: #1f6b4f; --soft: #9cc4b1; --deep: #174f3b; --deep-soft: #cfe3d9; --mint: #a9e0c4;
   --sea: #dfe9ec; --land: #fbfbf8; --edge: #c3cbc5; --edge-soft: #dfe3dd;
   --tile-l: 0.925; --tile-c: 0.045;
 }
@@ -35,7 +35,7 @@
   --color-destructive: var(--destructive); --color-ok: var(--ok); --color-warn: var(--warn);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-sidebar: var(--sidebar); --color-bar: var(--bar); --color-sea: var(--sea);
-  --color-desk: var(--desk); --color-panel: var(--panel); --color-tint: var(--tint); --color-ask: var(--ask); --color-mark: var(--mark); --color-soft: var(--soft);
+  --color-desk: var(--desk); --color-panel: var(--panel); --color-tint: var(--tint); --color-ask: var(--ask); --color-mark: var(--mark); --color-soft: var(--soft); --color-deep: var(--deep); --color-deep-soft: var(--deep-soft); --color-mint: var(--mint);
 }
 @layer base {
   * { @apply border-border outline-ring/50; }
