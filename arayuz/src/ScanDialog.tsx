@@ -210,7 +210,7 @@ function ScanBody() {
         </div>
       </section>
       <section>
-        <h3 className="font-semibold">Yedek</h3><p className="mt-1 mb-3 text-sm text-muted-foreground">Gönderilerini, notlarını ve kategorilerini içerir, küçük resimleri içermez. Geri yüklemek için aynı dosyayı “Dosya seç” ile ekle.</p>
+        <h3 className="font-semibold">Yedek</h3><p className="mt-1 mb-3 text-sm text-muted-foreground">Gönderilerini, notlarını ve kategorilerini içerir, resimleri içermez. Resimleri de yedeklemek için Ayarlar’daki “Otomatik yedek”i aç. Geri yüklemek için dosyaları “Dosya seç” ile ekle.</p>
         <Button variant="secondary" onClick={backup}>Yedek indir</Button>
       </section>
       </div>

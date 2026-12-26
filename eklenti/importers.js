@@ -2,7 +2,7 @@
 // Platformlardan indirilen arşiv dosyalarını okur (zip, json, js, html).
 const Import = (() => {
   // Yalnızca gereken dosyaları açan küçük bir zip okuyucu; dev arşivler belleğe yüklenmez.
-  async function unzip(file, want) {
+  async function* entries(file, want) {
     const view = async (a, n) => new DataView(await file.slice(a, a + n).arrayBuffer());
     const tailLen = Math.min(file.size, 65557);
     const tail = await view(file.size - tailLen, tailLen);
@@ -17,7 +17,12 @@ const Import = (() => {
       size = Number(z.getBigUint64(40, true)); start = Number(z.getBigUint64(48, true));
     }
     const dir = await view(start, size);
-    const out = [];
+    // Küçük dosyalar tek tek değil, 16 MB'lık parçalar hâlinde okunur: on binlerce resimde çok daha hızlı.
+    let win = null, from = 0;
+    const near = async (a, n) => {
+      if (!win || a < from || a + n > from + win.byteLength) { from = a; win = await file.slice(a, a + Math.max(n, 16e6)).arrayBuffer(); }
+      return new Uint8Array(win, a - from, Math.min(n, win.byteLength - (a - from)));
+    };
     for (let p = 0; p + 46 <= size && dir.getUint32(p, true) === 0x02014b50;) {
       const method = dir.getUint16(p + 10, true);
       const nl = dir.getUint16(p + 28, true), xl = dir.getUint16(p + 30, true), cl = dir.getUint16(p + 32, true);
@@ -32,14 +37,41 @@ const Import = (() => {
       }
       p += 46 + nl + xl + cl;
       if (!want(name)) continue;
-      const h = await view(at, 30);
+      const b = await near(at, 30), h = new DataView(b.buffer, b.byteOffset, 30);
       const data = at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
-      let s = file.slice(data, data + csize).stream();
-      if (method === 8) s = s.pipeThrough(new DecompressionStream("deflate-raw"));
-      else if (method !== 0) continue;
-      out.push({ name, text: await new Response(s).text() });
+      const part = file.slice(data, data + csize);
+      if (method === 0) yield { name, body: csize < 4e6 ? await near(data, csize) : part };
+      else if (method === 8) yield { name, body: part.stream().pipeThrough(new DecompressionStream("deflate-raw")) };
     }
+  }
+  async function unzip(file, want) {
+    const out = [];
+    for await (const { name, body } of entries(file, want)) out.push({ name, text: await new Response(body).text() });
     return out;
+  }
+
+  // Arşivim'in resim yedeği: "kucuk/x+123.jpg", "buyuk/x+123/1.jpg", "video/x+123.mp4". Arşivde zaten olanın üstüne yazılmaz.
+  const MEDIA = /^(kucuk|buyuk|video)\/([^/]+?)(?:\/(\d+))?\.(jpg|png|webp|mp4)$/;
+  const STORE = { kucuk: "thumbs", buyuk: "big", video: "video" }, TYPE = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", mp4: "video/mp4" };
+  async function putMedia(file, tell) {
+    const have = {};
+    for (const k in STORE) have[k] = new Set(await DB.keys(STORE[k]));
+    let added = 0, seen = 0, open = null, bytes = 0, batch = [], weight = 0;
+    const flush = async () => { await DB.putMany(batch); batch = []; weight = 0; };
+    const add = async (store, id, val) => { batch.push([store, id, val]); added++; weight += [val].flat().reduce((n, b) => n + b.size, 0); if (batch.length >= 300 || weight > 30e6) await flush(); };
+    const close = async () => { if (open) { const o = open; open = null; await add("big", o.id, o.list); } };
+    for await (const { name, body } of entries(file, n => MEDIA.test(n))) {
+      const m = name.match(MEDIA), id = decodeURIComponent(m[2].replace(/\+/g, "%3A"));
+      seen++; bytes += body.size || body.byteLength || 0; tell(Math.min(1, bytes / file.size));
+      if (open && (m[1] !== "buyuk" || open.id !== id)) await close();
+      if (have[m[1]].has(id)) continue;
+      const blob = new Blob([body instanceof Uint8Array ? body : await body.arrayBuffer()], { type: TYPE[m[4]] });
+      if (m[1] === "buyuk") (open ||= { id, list: [] }).list.push(blob);
+      else await add(STORE[m[1]], id, blob);
+    }
+    await close();
+    await flush();
+    return { added, seen };
   }
 
   // Reddit'in "verilerini iste" dosyası: kaydedilenler, yorumlar ve oylar.
@@ -102,9 +134,10 @@ const Import = (() => {
     return data.map(r => igRecord(r, list)).filter(Boolean);
   }
 
-  // Dönüş: { items } ya da { backup }
+  // Dönüş: { items }, { backup } ya da { media }
   async function read(file) {
     if (/\.zip$/i.test(file.name)) {
+      if ((await unzip(file, n => n === "arsivim-resimler.json")).length) return { media: tell => putMedia(file, tell) };
       const files = await unzip(file, wantName);
       if (!files.length) throw new Error("Bu zip dosyasında beğeni ya da kaydedilen listesi yok.");
       return { items: files.flatMap(parse) };

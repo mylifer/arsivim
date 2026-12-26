@@ -343,6 +343,8 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
     return startScan(m.keys, m.mode, m.auto);
   }
   if (m.type === "backupNow") return autoBackup();
+  if (m.type === "backup?") return { busy: !!backingUp, part: mediaPart };
+  if (m.type === "backupAgain") return DB.clear("meta", "mediaDone").then(async () => { const b = await DB.get("meta", "backup"); if (b) await DB.put("meta", "backup", { ...b, media: undefined }); return autoBackup(); });
   if (m.type === "keep") return void keep();
   if (m.type === "live") return live();
   // Yanıt bekleyen her istek burada karşılanır: ayrı dinleyicide olsa bu dinleyicinin boş yanıtı önce giderdi.

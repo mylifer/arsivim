@@ -81,6 +81,13 @@ const DB = (() => {
     await finished;
     if (store === "items") stale();
   }
+  /* list: [depo, anahtar, değer]. Hepsi tek işlemde yazılır. */
+  async function putMany(list) {
+    if (!list.length) return;
+    const tx = (await open()).transaction([...new Set(list.map(x => x[0]))], "readwrite"), finished = done(tx);
+    for (const [store, key, val] of list) tx.objectStore(store).put(val, key);
+    await finished;
+  }
   async function putItems(items) {
     stale();
     const tx = (await open()).transaction("items", "readwrite");
@@ -116,5 +123,5 @@ const DB = (() => {
     const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
     return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
   }
-  return { upsert, patch, get, put, putItems, clear, all, keys, scans, merge, glance, forget };
+  return { upsert, patch, get, put, putMany, putItems, clear, all, keys, scans, merge, glance, forget };
 })();

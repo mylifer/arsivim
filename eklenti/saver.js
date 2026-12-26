@@ -186,7 +186,7 @@ async function takeThread(id) {
   } catch (e) { console.warn(e); } finally { grabs.delete(tab.id); browser.tabs.remove(tab.id).catch(() => {}); }
   if (!chain.length) return { error: "X bu gönderiyi göstermedi. X'te oturumunun açık olduğuna bakıp yeniden dene." };
   await DB.patch([id], { thread: chain.length > 1 ? chain : [], chain: chain.length > 1 });
-  if (chain.length > 1) { await DB.clear("big", id); keepMedia(); }
+  if (chain.length > 1) { await DB.clear("big", id); await mediaChanged("big", id); keepMedia(); }
   notify();
   return { n: chain.length };
 }

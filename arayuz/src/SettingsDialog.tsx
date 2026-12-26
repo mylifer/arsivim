@@ -22,10 +22,19 @@ function Body() {
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
   const [busy, setBusy] = useState(false)
+  const [part, setPart] = useState<{ n: number; total: number } | null>(null)
+  // Süren bir yedek, pencere kapatılıp açılsa da görünür.
+  useEffect(() => {
+    let was = false
+    const look = async () => { const r = await browser.runtime.sendMessage({ type: "backup?" }).catch(() => null); setBusy(!!r?.busy); setPart(r?.part || null); if (was && !r?.busy) loadSaved(); was = !!r?.busy }
+    look()
+    const t = setInterval(look, 1000)
+    return () => clearInterval(t)
+  }, [])
   const checked = items.filter(i => i.checked).length, gone = items.filter(i => i.gone).length
-  async function save() {
+  async function save(type = "backupNow") {
     setBusy(true)
-    await browser.runtime.sendMessage({ type: "backupNow" })
+    await browser.runtime.sendMessage({ type })
     await loadSaved()
     setBusy(false)
   }
@@ -71,7 +80,15 @@ function Body() {
           control={<Switch id="backupOn" checked={!!s.backupOn} disabled={busy} onCheckedChange={turnBackup} />}>
           {s.backupOn && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             <span id="backupState" className={saved?.error ? "font-medium text-destructive" : "font-medium"}>{busy ? "Yedek alınıyor…" : saved?.error ? `Son yedek alınamadı: ${saved.error}` : saved?.last ? `Son yedek: ${day(saved.last)}, ${num(saved.count || 0)} gönderi.` : "Henüz yedek alınmadı."}</span>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={save}>Şimdi yedekle</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => save()}>Şimdi yedekle</Button>
+          </div>}
+          {s.backupOn && <div className="mt-3 flex items-start gap-5 rounded-xl bg-secondary p-3.5">
+            <div className="flex-1 text-sm"><label htmlFor="backupMedia" className="font-semibold">Resimleri ve videoları da yedekle</label>
+              <p className="mt-0.5 text-muted-foreground">Arşivinde duran bütün resimler ve sakladığın videolar aynı klasöre ayrı dosyalar olarak yazılır. Sonraki yedeklerde yalnızca yeni gelenler eklenir, eski dosyaları silme.</p>
+              {s.backupMedia && <p id="mediaState" className="mt-2 font-medium">{part ? part.total ? `Resimler yazılıyor: %${Math.floor((100 * part.n) / part.total)}` : "Resimlere bakılıyor…" : saved?.media ? `${num(saved.media.parts)} dosya, ${(saved.media.bytes / 1e9).toLocaleString("tr", { maximumFractionDigits: saved.media.bytes < 1e9 ? 2 : 1 })} GB. ${saved.media.parts ? "Hepsini başka bir diske de kopyalarsan bilgisayarın bozulsa da kaybolmaz." : ""}` : busy ? "Birazdan başlayacak." : "Henüz yazılmadı."}</p>}
+              {s.backupMedia && !!saved?.media?.parts && !busy && <button type="button" onClick={() => { if (confirm("Bütün resimler yeniden yazılsın mı? Eski resim dosyaların durur, istersen sonra silebilirsin.")) save("backupAgain") }} className="mt-1 underline underline-offset-4 hover:no-underline">Dosyaları kaybettim, baştan yaz</button>}
+            </div>
+            <Switch id="backupMedia" checked={!!s.backupMedia} disabled={busy} onCheckedChange={async on => { await saveSettings({ backupMedia: on }); if (on) save() }} />
           </div>}
         </Line>
         <Line id="autoDays" title="Yeni beğenileri kendiliğinden al" text="Arşivim’i açtığında son bakışın üstünden bu kadar gün geçtiyse, daha önce sonuna kadar taradığın sayfaların yenilerine bakar. O sırada birkaç dakikalığına bir tarama sekmesi öne gelir."
@@ -124,7 +141,7 @@ function Body() {
             {!s.mindOn && <Button size="sm" variant="secondary" onClick={dropMind}>Yapay zekâyı sil</Button>}
           </div>}
         </Line>
-        <p className="text-sm text-muted-foreground">Büyük resimler ve videolar bu Firefox’ta durur, yedek dosyasına girmez. Çok önemli bir videoyu “Videoyu bilgisayara indir” ile ayrıca dosya olarak da alabilirsin.</p>
+        <p className="text-sm text-muted-foreground">Büyük resimler ve videolar bu Firefox’ta durur. “Resimleri ve videoları da yedekle”yi açarsan yedeklenirler. Çok önemli bir videoyu “Videoyu bilgisayara indir” ile ayrıca dosya olarak da alabilirsin.</p>
       </div>
     </>
   )

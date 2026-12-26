@@ -19,12 +19,12 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; authorTags?: Record<string, string>; loose?: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
+  backupOn?: boolean; backupMedia?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 /** Anlamına göre aramanın hazırlığı: önce model iner ("down"), sonra gönderiler okunur ("read"). */
 export type Mind = { phase: "" | "down" | "read"; part: number; left: number; total: number; pace: number; error: string; ready: boolean }
-export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[] }
+export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[]; /** Resim ve video dosyaları */ media?: { parts: number; count: number; bytes: number; last: number } }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
@@ -633,6 +633,10 @@ export function surprise() {
 /** tell: 0 ile 1 arasında ne kadarının eklendiği. */
 export async function importFile(f: File, tell: (part: number) => void) {
   const r = await Import.read(f)
+  if (r.media) {
+    const { added } = await r.media(tell)
+    return added ? `Resim yedeği geri yüklendi: ${num(added)} gönderinin resmi ya da videosu eklendi.` : "Bu yedekteki resimlerin hepsi zaten arşivinde."
+  }
   if (r.backup) {
     const have = new Map((await DB.all()).map(i => [i.id, i]))
     const all = r.backup.items
