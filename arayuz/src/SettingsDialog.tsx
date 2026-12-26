@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnMind, turnShow, useArchive } from "./archive"
+import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnLinks, linksText, turnMind, turnShow, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -17,7 +17,7 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items, videos, fill, dates, mind } = useArchive()
+  const { settings: s, saved, items, videos, fill, dates, links, mind } = useArchive()
   const [big, setBig] = useState({ n: 0, gb: 0 })
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
@@ -104,6 +104,10 @@ function Body() {
         <Line id="ytDates" title="YouTube tarihlerini al" text="Videoların yayın tarihini, açıklamasını ve konusunu videonun sayfasından öğrenir. YouTube’a yalnızca video adresleri gider, hesabın gitmez."
           control={<Switch id="ytDates" checked={!!s.ytDates} onCheckedChange={turnDates} />}>
           {s.ytDates && <p id="datesState" className="mt-2 text-sm font-medium">{dates.on && dates.left > 0 ? datesText(dates) : dates.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Tarihi alınacak video kalmadı."}</p>}
+        </Line>
+        <Line id="linksOn" title="Bağlantıların başlıklarını al" text="Tweet’lerde paylaşılan haber, yazı ve videoların başlığını gösterir, aramaya katar. Bağlantılar her siteye gidebildiği için Firefox bütün siteler için izin sorar. Sayfalara çerezsiz bakılır ama o siteler bilgisayarının internet adresini görebilir."
+          control={<Switch id="linksOn" checked={!!s.linksOn} onCheckedChange={turnLinks} />}>
+          {s.linksOn && <p id="linksState" className="mt-2 text-sm font-medium">{links.on && links.left > 0 ? linksText(links) : links.error === "izin" ? "Devam etmek için izin gerekiyor: bu anahtarı kapatıp yeniden aç." : links.error ? "Bir sorun çıktı, bir saat içinde yeniden denenecek." : "Başlığı alınacak bağlantı kalmadı."}</p>}
         </Line>
         <Line id="xShow" title="Eski tweet’lerin resimlerini getir" text="Açtığın ve listede ekranına gelen eski tweet’lerin resimleri sırayla X’ten gelir, arşivine de kaydedilir. X hangi tweet’lere baktığını görebilir."
           control={<Switch id="xShow" checked={!!s.xShow} onCheckedChange={turnShow} />} />

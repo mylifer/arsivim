@@ -23,7 +23,9 @@ const Cat = (() => {
   }
 
   // Reddit'te hesap yerine topluluk durur, adı konuyu da söyler: "r/AskHistorians" -> "Ask Historians"
-  const nameOf = i => i.platform === "reddit" ? (i.author || "").slice(2).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ") : i.authorName || "";
+  // Paylaşılan haberin başlığı da gönderinin yazısı gibi okunur.
+  const linkWords = i => i.links?.length ? " " + i.links.map(l => l.t || "").join(" ") : "";
+  const nameOf = i => (i.platform === "reddit" ? (i.author || "").slice(2).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ") : i.authorName || "") + linkWords(i);
   // Kelimeler ek alabildiği için 4 harf ve üzeri kelimeler baştan eşleşir: "tarif" -> "tarifleri".
   function compile(categories) {
     const prefix = new Map(), exact = new Map(), phrases = new Map(); // söz öbekleri ilk kelimesine göre aranır
@@ -86,7 +88,7 @@ const Cat = (() => {
 
   /* Öğrenme: yeri belli gönderilerden (elle seçilen, hesap kuralı olan) hangi sözlerin hangi kategoride geçtiğini öğrenir.
      Bütünüyle bu bilgisayarda çalışır. Üretici olması, arayüz donmasın diye işin parça parça yapılabilmesi içindir. */
-  const sigOf = i => (i.text || "").length + "|" + (i.authorName || "") + (i.topic ? "|" + i.topic : "");
+  const sigOf = i => (i.text || "").length + "|" + (i.authorName || "") + linkWords(i) + (i.topic ? "|" + i.topic : "");
   function features(i) {
     const t = norm(`${i.text || ""} ${nameOf(i)}`.replace(/https?:\/\/\S+/g, " ")).split(" ").filter(w => w.length > 1).slice(0, 150), out = new Set();
     for (const w of t) { out.add(w); if (w.length > 5) out.add(w.slice(0, 5) + "~"); }

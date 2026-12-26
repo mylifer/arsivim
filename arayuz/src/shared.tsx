@@ -3,7 +3,7 @@ import { Search, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { allLabel, liveText } from "./ScanDialog"
-import { applyUpdate, bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
+import { applyUpdate, bare, corrected, datesText, fillText, filtered, findMeant, inNav, lacksPic, loadReading, meant, mindText, navName, num, saveSettings, set, sorted, turnDates, turnFill, turnLinks, linksText, turnMind, tagsOf, turnShow, useArchive, type Item, type Nav } from "./archive"
 import { CollectionActions } from "./menus"
 import { AccountCat } from "./People"
 import { recipeOf } from "./recipe"
@@ -126,19 +126,21 @@ export function Empty() {
 
 /** Yeni sürüm ve Instagram açıklamalarının okunma durumu. */
 export function Notices({ className }: { className?: string }) {
-  const { reading: r, newVersion, live, settings, items, fill, dates, mind } = useArchive()
+  const { reading: r, newVersion, live, settings, items, fill, dates, links, mind } = useArchive()
   const undated = useMemo(() => (settings.ytDates === undefined ? items.filter(Parse.needsDate).length : 0), [items, settings.ytDates]), askDates = undated > 20, busyDates = !!settings.ytDates && dates.on && dates.left > 0
+  const linked = useMemo(() => (settings.linksOn === undefined ? items.filter(Parse.needsLinks).length : 0), [items, settings.linksOn]), busyLinks = !!settings.linksOn && links.on && links.left > 20, permitLinks = !!settings.linksOn && links.error === "izin"
   const missing = useMemo(() => (settings.fillOn === undefined ? items.filter(Parse.needsFill).length : 0), [items, settings.fillOn])
   const ask = missing > 100, permit = !!settings.fillOn && fill.error === "izin", busyFill = !!settings.fillOn && fill.on && fill.left > 0
   const thinking = !!settings.mindOn && ((mind.phase !== "" && mind.left > 20) || !!mind.error)
   const lost = useMemo(() => (settings.xShow === undefined ? items.filter(lacksPic).length : 0), [items, settings.xShow]), pics = lost > 20 && !ask && !permit
+  const askLinks = linked > 100 && !ask && !permit && !pics && !askDates && !busyFill
   const [told, setTold] = useState(() => localStorage.told === "2")
   const offer = !told && items.length > 0 && !settings.bigPics
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(t) }, [])
   const box = "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2.5 text-sm text-secondary-foreground"
   const scan = live.find(l => l.state !== "wait") || live[0], more = live.length - 1
-  if (!r && !newVersion.version && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking && !askDates && !busyDates) return null
+  if (!r && !newVersion.version && !scan && !offer && !ask && !permit && !busyFill && !pics && !thinking && !askDates && !busyDates && !askLinks && !busyLinks && !permitLinks) return null
   let text = ""
   if (r) {
     const mins = (r.left * 7) / 60, time = mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`
@@ -158,6 +160,11 @@ export function Notices({ className }: { className?: string }) {
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ ytDates: false })}>Şimdi değil</Button></div>}
       {busyDates && <div id="datesNow" className={box}><span className="min-w-60 flex-1">{datesText(dates)}</span>
         <Button size="sm" variant="outline" onClick={() => turnDates(false)}>Durdur</Button></div>}
+      {(askLinks || permitLinks) && <div className={box}><span className="min-w-60 flex-1">{permitLinks ? "Tweet’lerdeki bağlantıların başlıklarını almak için yeniden izin gerekiyor." : `${num(linked)} tweet’te haber, yazı ya da video bağlantısı var ama başlıkları görünmüyor. Arşivim başlıkları alabilir; aramada çıkarlar, kategoriler de düzelir. Bağlantılar her siteye gidebildiği için Firefox bütün siteler için izin sorar. Sayfalara çerezsiz bakılır, yalnızca başlıkları saklanır.`}</span>
+        <Button size="sm" id="linksYes" onClick={() => turnLinks(true)}>{permitLinks ? "İzin ver" : "Başlıkları al"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => (permitLinks ? turnLinks(false) : saveSettings({ linksOn: false }))}>{permitLinks ? "Vazgeç" : "Şimdi değil"}</Button></div>}
+      {busyLinks && <div id="linksNow" className={box}><span className="min-w-60 flex-1">{linksText(links)}</span>
+        <Button size="sm" variant="outline" onClick={() => turnLinks(false)}>Durdur</Button></div>}
       {permit && <div className={box}><span className="min-w-60 flex-1">X eski yolu kapattığı için hesap adları artık X’in başka bir adresinden alınıyor. Bunun için bir kez daha izin vermen gerekiyor.</span>
         <Button size="sm" id="fillPermit" onClick={() => turnFill(true)}>İzin ver</Button>
         <Button size="sm" variant="ghost" onClick={() => turnFill(false)}>Vazgeç</Button></div>}
@@ -169,7 +176,7 @@ export function Notices({ className }: { className?: string }) {
       {pics && <div className={box}><span className="min-w-60 flex-1">Eski X beğenilerinin resimleri arşivinde yok. İzin verirsen ekranına gelen tweet’lerin resimleri sırayla X’ten gelir ve arşivinde kalır. X hangi tweet’lere baktığını görebilir.</span>
         <Button size="sm" id="showYes" onClick={() => turnShow(true)}>Resimleri getir</Button>
         <Button size="sm" variant="ghost" onClick={() => saveSettings({ xShow: false })}>Şimdi değil</Button></div>}
-      {offer && !ask && !askDates && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
+      {offer && !ask && !askDates && !askLinks && !permit && !pics && <div className={box}><span className="min-w-60 flex-1">Gönderi silinse de resimleri tam boy arşivinde kalabilir. Nelerin saklanacağını Ayarlar’dan bir kez seçmen yeterli.</span>
         <Button size="sm" onClick={() => set({ panel: "settings" })}>Ayarlara bak</Button>
         <Button size="sm" variant="ghost" onClick={() => { localStorage.told = "2"; setTold(true) }}>Kapat</Button></div>}
       {scan && <div className={box}><span className="min-w-60 flex-1"><b className="font-semibold">{allLabel(settings, scan.key)}:</b> {liveText(scan)}{more > 0 && ` Sırada ${more} sayfa daha var.`}</span>

@@ -11,6 +11,7 @@ export type Item = {
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; filled?: number; dated?: number; topic?: string; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
+  /** Yazısındaki bağlantılar: adres, sayfanın başlığı, sitesi, kısa özeti */ links?: Link[]
   /** İzlendiği an */ seen?: number; /** Günün seçkisinde "kalsın" dendiği an */ kept?: number
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; noTags?: string[]; cols?: string[]
   // classify() ekler:
@@ -20,7 +21,7 @@ export type Category = { id: string; name: string; keywords: string[]; first?: b
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; authorTags?: Record<string, string>; loose?: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; backupMedia?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
+  backupOn?: boolean; backupMedia?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; linksOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 /** Anlamına göre aramanın hazırlığı: önce model iner ("down"), sonra gönderiler okunur ("read"). */
@@ -35,7 +36,7 @@ export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "
 
 export type Layout = "akis" | "liste"
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; spot: Fill; mind: Mind
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; links: Fill; spot: Fill; mind: Mind
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: { version: string; ready: boolean; failed?: boolean }; ownWindow: boolean
@@ -52,7 +53,7 @@ export const num = (n: number) => n.toLocaleString("tr")
 export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", { day: "numeric", month: "long", year: "numeric" }) : "")
 
 let state: State = {
-  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
+  ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, links: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
   mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
   reading: null, newVersion: { version: "", ready: false }, ownWindow: false, nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
@@ -99,9 +100,9 @@ async function keepGuesses() {
 }
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
-  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.links?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
   let h = hays.get(i.id)
-  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.picText || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.picText || ""} ${i.links?.map(l => `${linkText(l)} ${l.s || ""} ${l.d || ""}`).join(" ") || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
@@ -543,8 +544,22 @@ export const hasPic = (i: Item, pics: Set<string>) => (!!i.thumb && i.platform !
 export const who = (i: Item) => (i.platform === "youtube" || i.platform === "reddit" ? i.author : i.author ? "@" + i.author : i.authorName) || PLATFORMS[i.platform]
 // t.co kısaltmaları bir şey anlatmaz; öteki bağlantıların yalnızca sitesi yazılır.
 const tidyLinks = (s: string) => s.replace(/\s*https?:\/\/t\.co\/\w+/g, "").replace(/https?:\/\/(?:www\.)?([^\s/?#]+)[^\s]*/g, "$1").trim()
+export type Link = { u: string; t?: string; s?: string; d?: string }
+export const siteOf = (l: Link) => { try { return new URL(l.u).hostname.replace(/^(www|m|amp)\./, "") } catch { return l.u } }
+/** Sayfanın başlığı; yoksa adresindeki kelimeler ("…/kuzey-ormanlari-icin-karar-12345.html"). */
+export function linkText(l: Link) {
+  if (l.t) return l.t
+  const post = l.u.match(/^https?:\/\/(?:twitter|x)\.com\/(\w+)\/status\//)
+  if (post) return `@${post[1]} hesabının tweet’i`
+  try {
+    const best = decodeURIComponent(new URL(l.u).pathname).split("/").map(p => p.replace(/\.\w{2,5}$/, "").split(/[-_+ ]+/).filter(w => /^\p{L}{2,20}$/u.test(w))).sort((a, b) => b.length - a.length)[0]
+    if (best?.length > 2) return best.join(" ")
+  } catch { /* bozuk adres */ }
+  return siteOf(l)
+}
 export function body(i: Item) {
   const text = i.text.includes("http") ? tidyLinks(i.text) : i.text
+  if (!text && i.links?.some(l => l.t)) return i.links.find(l => l.t)!.t!
   if (!text && i.text) return i.pic ? "Yalnızca resim paylaşmış" : "Yalnızca resim ya da bağlantı paylaşmış"
   return text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")
 }
@@ -760,6 +775,7 @@ async function applyLive(live: Live[]) {
 const askLive = async () => applyLive(await browser.runtime.sendMessage({ type: "live" }))
 const askSpots = async () => set({ spot: await browser.runtime.sendMessage({ type: "spot?" }) })
 const askDates = async () => set({ dates: await browser.runtime.sendMessage({ type: "dates?" }) })
+const askLinks = async () => set({ links: await browser.runtime.sendMessage({ type: "links?" }) })
 const askFill = async () => set({ fill: await browser.runtime.sendMessage({ type: "fill?" }) })
 export const FILL_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*"]
 /** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
@@ -771,6 +787,18 @@ export async function turnFill(on: boolean) {
 export async function turnDates(on: boolean) {
   await saveSettings({ ytDates: on })
   browser.runtime.sendMessage({ type: "datesNow" }).catch(() => {})
+}
+/** Bağlantılar her siteye gidebildiği için Firefox bütün siteler için izin sorar. Durdurunca izin geri verilmez:
+    Firefox o sırada, bu izin varken açılmış öteki özelliklerin izinlerini de silerdi. */
+export async function turnLinks(on: boolean) {
+  if (on && !(await browser.permissions.request({ origins: ["*://*/*"] }))) return void toast("İzin verilmediği için bağlantıların başlıkları alınmayacak.")
+  await saveSettings({ linksOn: on })
+  browser.runtime.sendMessage({ type: "linksNow" }).catch(() => {})
+}
+export function linksText(f: Fill) {
+  if (f.until > Date.now()) return `X ara verdirdi ya da internet kesik, ${clock(f.until)} gibi kendiliğinden devam edecek. ${num(f.left)} tweet kaldı.`
+  const mins = (f.left * 1.2) / 60
+  return `Bağlantıların başlıkları alınıyor: ${num(f.left)} tweet kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Firefox açıkken arka planda ilerler.`
 }
 const clock = (t: number) => new Date(t).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })
 export function datesText(f: Fill) {
@@ -810,6 +838,7 @@ export function start() {
     if (m.type === "keeper") loadSaved()
     if (m.type === "fill" && !document.hidden) set({ fill: m.state })
     if (m.type === "dates" && !document.hidden) set({ dates: m.state })
+    if (m.type === "links" && !document.hidden) set({ links: m.state })
     if (m.type === "mind") { if (!document.hidden) set({ mind: m.state }); if (!m.state.phase && !m.state.error) learn() }
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
@@ -817,12 +846,12 @@ export function start() {
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
-    askFill(); askDates(); checkUpdate()
+    askFill(); askDates(); askLinks(); checkUpdate()
     askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askMind(); askLive().then(autoUpdate) })
+  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askLinks(); askMind(); askLive().then(autoUpdate) })
 }

@@ -99,7 +99,7 @@ function add(p) {
   });
   read.mean = null;
 }
-const said = i => [i.platform === "reddit" ? (i.author || "").slice(2) : "", i.text, i.note, (i.desc || "").slice(0, 200), (i.picText || "").slice(0, 200)]
+const said = i => [i.platform === "reddit" ? (i.author || "").slice(2) : "", i.text, i.links?.map(l => l.t).filter(Boolean).join(". "), i.note, (i.desc || "").slice(0, 200), (i.picText || "").slice(0, 200)]
   .filter(Boolean).join(". ").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400).toWellFormed();
 let busy = false, again = false;
 async function index() {

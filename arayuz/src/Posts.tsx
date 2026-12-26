@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 import { AT, body, catName, day, hasPic, lacksPic, meant, num, now, patch, PLATFORMS, set, tagsOf, title, useArchive, who, type Item } from "./archive"
 import { Detail } from "./Detail"
+import { LinkCards } from "./LinkCards"
 import { Logo } from "./Logo"
 import { Initial, Pic, VideoMark } from "./Pic"
 
@@ -283,6 +284,7 @@ const Post = memo(function Post({ flow, item: i, open, picked, picking, onPick }
         {pic && <span className={cn("relative block overflow-hidden rounded-2xl", !empty && "mt-3.5")} style={{ aspectRatio: ratio }}>
           <Pic item={i} large plain onShape={r => { const k = Math.min(2.2, Math.max(0.8, r)); shapes.set(i.id, k); setRatio(k) }} /><VideoMark item={i} /></span>}
       </button>
+      {!!i.links?.length && <LinkCards item={i} className="mt-3" />}
       {long && !empty && <button type="button" className="mt-1.5 text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setFull(!full)}>{full ? "Kısalt" : "Devamını oku"}</button>}
       <div className="-mb-2 -ml-3 mt-3 flex flex-wrap items-center gap-x-1 gap-y-0.5">
         <Button variant="ghost" className={cn(chip, i.fav && "text-mark")} aria-pressed={!!i.fav} onClick={() => patch([i.id], { fav: !i.fav })}><Heart className={cn(i.fav && "fill-current")} />Favori</Button>

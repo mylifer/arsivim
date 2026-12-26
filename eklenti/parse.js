@@ -85,6 +85,28 @@ const Parse = (() => {
   }
   const needsDate = i => i.platform === "youtube" && !i.date && !i.dated && !i.gone && !i.hidden;
   const needsFill = i => i.platform === "x" && !i.author && !i.filled && !i.gone && !i.hidden && !xNote(i.text);
+  /* Tweet'in yazısındaki bağlantılar; tweet'in kendi resmini gösteren kısaltma sayılmaz. */
+  function linksOf(i) {
+    const own = i.pic?.split("/").pop();
+    return [...new Set((i.text || "").match(/https?:\/\/[^\s<>"”’…]+/g) || [])].map(u => u.replace(/[).,;:!?'\]]+$/, "")).filter(u => (/^https?:\/\/t\.co\//.test(u) ? /^https?:\/\/t\.co\/\w{10}$/.test(u) && !(own && u.endsWith("/" + own)) : /^https?:\/\/[^/]+\.[^/]+\/./.test(u)));
+  }
+  const needsLinks = i => i.platform === "x" && !i.links && !i.hidden && (i.text || "").includes("http") && linksOf(i).length > 0;
+  // t.co tarayıcılara yönlendirme yerine küçük bir sayfa verir; gidilecek adres içinde yazar.
+  const tcoTarget = html => { const u = new DOMParser().parseFromString(html, "text/html"), m = html.match(/http-equiv=["']?refresh["']?[^>]*?url=([^"'>]+)/i)?.[1]; const t = m ? new DOMParser().parseFromString(m, "text/html").documentElement.textContent.trim() : u.title.trim(); return /^https?:\/\//.test(t) ? t : ""; };
+  // Bir sayfanın başlığı, sitesinin adı ve kısa özeti. Hata ve doğrulama sayfalarının başlığı alınmaz.
+  const NOPAGE = /^(just a moment|attention required|access denied|forbidden|error\b|40[34]\b|50\d\b|not found|page not found|sayfa bulunamad|aradığınız sayfa|before you continue|are you a robot|robot|redirecting|yönlendiril|loading|untitled|home ?page|ana ?sayfa$|log ?in|sign ?in|giriş|one moment|security check|ddos|verify|bir dakika|üzgünüz|this domain|domain|is for sale|suspended|account suspended|index of)|(is for sale|not found|bulunamadı|satılık)[.!]?$|\b404\b/i;
+  function pageHead(html, host) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const meta = (...n) => { for (const x of n) { const v = doc.querySelector(`meta[property="${x}"],meta[name="${x}"]`)?.getAttribute("content")?.replace(/\s+/g, " ").trim(); if (v) return v; } return ""; };
+    const site = meta("og:site_name").slice(0, 60);
+    let t = meta("og:title", "twitter:title") || (doc.querySelector("title")?.textContent || "").replace(/\s+/g, " ").trim();
+    // "Haberin başlığı - Site Adı" sonundaki site adı ayrıca yazıldığı için atılır.
+    const tail = t.match(/^(.{12,}?)\s+[-–—|»:]\s+([^-–—|»]{2,40})$/), plain = s => s.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+    if (tail && (plain(tail[2]) === plain(site) || plain(host).includes(plain(tail[2]).replace(/com(tr)?$/, "")))) t = tail[1];
+    if (t.length < 3 || NOPAGE.test(t) || plain(t) === plain(site) || plain(t) === plain(host.replace(/^www\./, ""))) return site ? { s: site } : {};
+    const d = meta("og:description", "description", "twitter:description");
+    return { t: t.slice(0, 200), ...(site && { s: site }), ...(d && d !== t && { d: d.slice(0, 200) }) };
+  }
   // X'in başka sitelere gömülen gönderi verisi. Gönderi yoksa nedenini de söyler.
   function xEmbed(j) {
     if (j?.__typename === "TweetTombstone" || j?.tombstone) {
@@ -269,5 +291,5 @@ const Parse = (() => {
 
   const needsDetail = i => i.platform === "instagram" && !i.hidden && !i.rich && !i.detail;
 
-  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, needsDate, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, rdItem, rdSub, rdList, rdNeeds, walk };
+  return { igEmbed, xThread, xEmbed, xCard, xNote, needsFill, needsDate, linksOf, needsLinks, tcoTarget, pageHead, ytPage, videoIn, needsDetail, igItem, igCode, igDate, igPkFromImage, igSaved, igLiked, xTimeline, xItem, xDate, ytItem, ytLists, rdItem, rdSub, rdList, rdNeeds, walk };
 })();

@@ -351,6 +351,7 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   // Yanıt bekleyen her istek burada karşılanır: ayrı dinleyicide olsa bu dinleyicinin boş yanıtı önce giderdi.
   if (m.type === "fill?") return fillState;
   if (m.type === "dates?") return dateState;
+  if (m.type === "links?") return linkState;
   if (m.type === "mind?") return askMind();
   if (m.type === "mindFind") return findMind(m.q);
   if (m.type === "mindDrop") return dropMind();

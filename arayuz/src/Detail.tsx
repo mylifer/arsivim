@@ -10,6 +10,7 @@ import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
 import { Elsewhere, Media, MoreMenu, Thread } from "./Media"
 import { FromX } from "./FromX"
+import { LinkCards } from "./LinkCards"
 import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
 import { RecipeDialog } from "./RecipeDialog"
@@ -81,6 +82,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
         <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : i.platform === "web" && !i.date ? "" : day(i.date)].filter(Boolean).join(", ")}</p>
       </div>
       {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. {GONE[i.goneWhy || ""]}{(i.text || pic) && <> Yazısı{s.videos.has(i.id) ? ", resmi ve videosu" : pic && " ve resmi"} arşivinde duruyor.</>}</span></p>}
+      {!!i.links?.length && <LinkCards item={i} />}
       {!!i.gone && <Elsewhere item={i} />}
       {i.picText && <details className="text-sm"><summary className="cursor-pointer font-medium underline underline-offset-4 hover:no-underline">Resimdeki yazı</summary><p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-line select-text [overflow-wrap:anywhere]">{i.picText}</p></details>}
       <Thread item={i} />
