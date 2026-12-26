@@ -56,6 +56,7 @@ const Import = (() => {
   async function putMedia(file, tell) {
     const have = {};
     for (const k in STORE) have[k] = new Set(await DB.keys(STORE[k]));
+    const names = {};
     let added = 0, seen = 0, open = null, bytes = 0, batch = [], weight = 0;
     const flush = async () => { await DB.putMany(batch); batch = []; weight = 0; };
     const add = async (store, id, val) => { batch.push([store, id, val]); added++; weight += [val].flat().reduce((n, b) => n + b.size, 0); if (batch.length >= 300 || weight > 30e6) await flush(); };
@@ -64,6 +65,8 @@ const Import = (() => {
       const m = name.match(MEDIA), id = decodeURIComponent(m[2].replace(/\+/g, "%3A"));
       seen++; bytes += body.size || body.byteLength || 0; tell(Math.min(1, bytes / file.size));
       if (open && (m[1] !== "buyuk" || open.id !== id)) await close();
+      const store = STORE[m[1]];
+      if (names[store]?.at(-1) !== id) (names[store] ||= []).push(id);
       if (have[m[1]].has(id)) continue;
       const blob = new Blob([body instanceof Uint8Array ? body : await body.arrayBuffer()], { type: TYPE[m[4]] });
       if (m[1] === "buyuk") (open ||= { id, list: [] }).list.push(blob);
@@ -71,7 +74,7 @@ const Import = (() => {
     }
     await close();
     await flush();
-    return { added, seen };
+    return { added, seen, names };
   }
 
   // Reddit'in "verilerini iste" dosyası: kaydedilenler, yorumlar ve oylar.
@@ -151,5 +154,5 @@ const Import = (() => {
     if (!items.length) throw new Error("Bu dosyada tanıdığım bir gönderi yok.");
     return { items };
   }
-  return { read, parse, fix };
+  return { read, parse, fix, putMedia };
 })();

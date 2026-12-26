@@ -81,7 +81,7 @@ const DB = (() => {
     const finished = done(tx);
     if (store === "items") tx.objectStore(store).put(val); else tx.objectStore(store).put(val, key);
     await finished;
-    if (store === "items") stale();
+    if (store === "items" || key === "settings") stale();
   }
   /* list: [depo, anahtar, değer]. Hepsi tek işlemde yazılır. */
   async function putMany(list) {
@@ -89,6 +89,16 @@ const DB = (() => {
     const tx = (await open()).transaction([...new Set(list.map(x => x[0]))], "readwrite"), finished = done(tx);
     for (const [store, key, val] of list) tx.objectStore(store).put(val, key);
     await finished;
+  }
+  /* Okuyup değiştirip yazar, hepsi tek işlemde: araya giren başka bir yazma kaybolmaz. */
+  async function change(store, ids, how) {
+    const tx = (await open()).transaction(store, "readwrite"), finished = done(tx), st = tx.objectStore(store);
+    for (const id of ids) {
+      const val = how(id, await wrap(st.get(id)));
+      if (store === "items") st.put(val); else st.put(val, id);
+    }
+    await finished;
+    if (store === "items" || ids.includes("settings")) stale();
   }
   async function putItems(items) {
     stale();
@@ -125,5 +135,5 @@ const DB = (() => {
     const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
     return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
   }
-  return { upsert, patch, patchMany, get, put, putMany, putItems, clear, all, keys, scans, merge, glance, forget };
+  return { upsert, patch, patchMany, change, get, put, putMany, putItems, clear, all, keys, scans, merge, glance, forget };
 })();

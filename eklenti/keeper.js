@@ -44,38 +44,18 @@ async function finished(id, secs = 120) {
   }
   throw new Error("Dosya zamanında yazılamadı.");
 }
-/* --- Resim ve video yedeği: sıkıştırılmamış zip dosyaları. Adı "resimler" olan bu dosyalar bilgisayarda da açılabilir. --- */
-const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-const crcOf = bytes => { let c = ~0; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
-/* files: [{ name, blob }]. Parçalar 400 MB'ı geçince bölündüğü için zip64 gerekmez. */
-async function zip(files) {
-  const body = [], dir = [], enc = new TextEncoder();
-  let at = 0, dirLen = 0;
-  for (const { name, blob } of files) {
-    const n = enc.encode(name), crc = crcOf(new Uint8Array(await blob.arrayBuffer()));
-    const head = (sig, extra) => { const v = new DataView(new ArrayBuffer(extra ? 46 : 30)); let p = 0; const w = (x, s) => { s === 4 ? v.setUint32(p, x, true) : v.setUint16(p, x, true); p += s; };
-      w(sig, 4); if (extra) w(20, 2); w(20, 2); w(0x800, 2); w(0, 2); w(0, 2); w(0x5821, 2); w(crc, 4); w(blob.size, 4); w(blob.size, 4); w(n.length, 2); w(0, 2); if (extra) { w(0, 2); w(0, 2); w(0, 2); w(0, 4); w(at, 4); } return v; };
-    body.push(head(0x04034b50), n, blob);
-    dir.push(head(0x02014b50, true), n);
-    at += 30 + n.length + blob.size; dirLen += 46 + n.length;
-  }
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, dirLen, true); end.setUint32(16, at, true);
-  return new Blob([...body, ...dir, end], { type: "application/zip" });
-}
-const KINDS = { thumbs: "kucuk", big: "buyuk", video: "video" };
-const fileName = id => encodeURIComponent(id).replace(/%3A/g, "+");
+/* --- Resim ve video yedeği: zip dosyaları (pack.js) --- */
 let mediaPart = null; // ayarlar penceresinde görünen ilerleme: { n, total }
 async function backupMedia(day, was, keep) {
   const have = await DB.get("meta", "mediaDone") || {}, todo = [];
-  for (const k in KINDS) { const old = new Set(have[k]); for (const id of await DB.keys(k)) if (!old.has(id)) todo.push([k, id]); }
+  for (const k in PACK_KINDS) { const old = new Set(have[k]); for (const id of await DB.keys(k)) if (!old.has(id)) todo.push([k, id]); }
   const stat = { parts: was?.parts || 0, count: was?.count || 0, bytes: was?.bytes || 0, last: Date.now() };
   mediaPart = { n: 0, total: todo.length };
   try {
     let files = [], size = 0, ids = [];
     const flush = async () => {
       if (!files.length) return void (ids.length && await DB.put("meta", "mediaDone", mark()));
-      const blob = await zip([{ name: "arsivim-resimler.json", blob: new Blob([JSON.stringify({ arsivimResimler: 1 })]) }, ...files]), url = URL.createObjectURL(blob);
+      const blob = await zip([PACK_MARK(), ...files]), url = URL.createObjectURL(blob);
       try {
         const id = await browser.downloads.download({ url, filename: `Arsivim/arsivim-resimler-${day}-${stat.parts + 1}.zip`, conflictAction: "uniquify", saveAs: false });
         await finished(id, 1800);
@@ -88,9 +68,9 @@ async function backupMedia(day, was, keep) {
     };
     const mark = () => { for (const [k, id] of ids) (have[k] ||= []).push(id); return have; };
     for (const [k, id] of todo) {
-      const v = await DB.get(k, id), list = [v].flat().filter(b => b instanceof Blob);
-      list.forEach((blob, n) => files.push({ name: `${KINDS[k]}/${fileName(id)}${k === "big" ? "/" + (n + 1) : ""}.${/video/.test(blob.type) ? "mp4" : /png/.test(blob.type) ? "png" : /webp/.test(blob.type) ? "webp" : "jpg"}`, blob }));
-      size += list.reduce((n, b) => n + b.size, 0);
+      const list = packFiles(k, id, await DB.get(k, id));
+      files.push(...list);
+      size += list.reduce((n, f) => n + f.blob.size, 0);
       ids.push([k, id]); mediaPart.n++;
       if (size > BACKUP.part || files.length > BACKUP.files) await flush();
     }

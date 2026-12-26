@@ -81,9 +81,13 @@ Sol alttaki "Menü"de duran Ayarlar'dan açılır:
 
 ⋯ menüsündeki "Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
 
+## Başka bilgisayarda da kullanmak
+
+Ayarlar'daki "Google Drive ile eşitle" satırında "Bağlan"a bas, Google hesabını seç. Gönderilerin, ayarların, taramaların, resimlerin ve yapay zekânın okudukları Drive'ındaki "Arşivim" klasörüne gider. Yeni bilgisayarda Arşivim'i kurup "Google Drive'dan getir"e basınca hepsi oraya iner. Sonra iki bilgisayar birbirini kendiliğinden günceller; ikisinde ayrı ayrı yaptığın değişiklikler birleştirilir. Arşivim yalnızca kendi oluşturduğu dosyaları görebilir, Drive'ındaki öteki dosyaları göremez. Drive'ında 1,5 GB'tan az yer kalırsa yeni resimler gönderilmez.
+
 ## Yedek
 
-Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin.
+Google Drive'a bağlı değilsen verilerin yalnızca bu Firefox'ta durur ve eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin.
 
 Altındaki "Resimleri ve videoları da yedekle" anahtarı, arşivindeki bütün resimleri ve sakladığın videoları aynı klasöre ayrı zip dosyaları olarak yazar. Sonraki haftalarda yalnızca yeni gelenler eklenir, bu yüzden eski zip dosyalarını silme. Geri yüklemek için dosyaların hepsini "Yenileri al" penceresinden ekle.
 

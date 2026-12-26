@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Arşivim",
   "version": "2.26.0",
-  "description": "Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler yalnızca bu bilgisayarda durur.",
+  "description": "Instagram, YouTube, X ve Reddit'te beğendiğin ve kaydettiğin gönderileri tek yerde toplar, kategorilere ayırır. Veriler bu bilgisayarda, istersen kendi Google Drive'ında durur.",
   "browser_specific_settings": {
     "gecko": {
       "id": "arsivim-kisisel@arsivim.local",
@@ -19,6 +19,7 @@
     "unlimitedStorage",
     "menus",
     "activeTab",
+    "identity",
     "https://www.instagram.com/*",
     "https://*.cdninstagram.com/*",
     "https://*.fbcdn.net/*",
@@ -33,6 +34,7 @@
     "https://publish.twitter.com/*",
     "https://publish.x.com/*",
     "https://pbs.twimg.com/*",
+    "https://www.googleapis.com/*",
     "https://i.ytimg.com/*",
     "https://cdn.syndication.twimg.com/*",
     "https://platform.twitter.com/*",
@@ -44,7 +46,7 @@
     "*://*/*"
   ],
   "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
-  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "keeper.js", "saver.js", "filler.js", "dater.js", "finder.js", "linker.js", "add.js", "reader.js", "mind.js", "eyes.js", "updater.js"] },
+  "background": { "scripts": ["sources.js", "db.js", "parse.js", "background.js", "pack.js", "keeper.js", "saver.js", "filler.js", "dater.js", "finder.js", "linker.js", "add.js", "reader.js", "mind.js", "eyes.js", "cloud.js", "updater.js"] },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*", "https://x.com/*", "https://www.youtube.com/*"],

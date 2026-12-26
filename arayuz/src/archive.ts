@@ -29,6 +29,8 @@ export type Fill = { on: boolean; pace?: number; left: number; until: number; er
 export type Mind = { phase: "" | "down" | "read"; part: number; left: number; total: number; pace: number; error: string; ready: boolean }
 /** Resim tanımanın durumu, aynı biçimde */
 export type Eyes = Omit<Mind, "ready">
+/** Google Drive eşitlemesi (cloud.js). phase: in/out gönderiler, means yapay zekânın okudukları, picsIn/picsOut resimler. full: yer kalmayan taraf */
+export type Cloud = { ready: boolean; on: boolean; busy: boolean; phase: "" | "in" | "out" | "means" | "picsIn" | "picsOut"; part: number; size: number; error: string; email: string; last: number; full: "" | "disk" | "drive"; /** Bu bilgisayarda henüz verilmemiş izinler */ lack?: { origins: string[]; permissions: string[] } }
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[]; /** Resim ve video dosyaları */ media?: { parts: number; count: number; bytes: number; last: number } }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
@@ -39,7 +41,7 @@ export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "
 
 export type Layout = "akis" | "liste"
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; links: Fill; spot: Fill; mind: Mind; eyes: Eyes
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; links: Fill; spot: Fill; mind: Mind; eyes: Eyes; cloud: Cloud
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: { version: string; ready: boolean; failed?: boolean }; ownWindow: boolean
@@ -57,7 +59,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, links: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
-  mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, eyes: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "" }, mean: null,
+  mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, eyes: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "" }, cloud: { ready: false, on: false, busy: false, phase: "", part: 0, size: 0, error: "", email: "", last: 0, full: "" }, mean: null,
   reading: null, newVersion: { version: "", ready: false }, ownWindow: false, nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
@@ -438,6 +440,44 @@ export async function turnEyes(on: boolean) {
   if (on) await browser.permissions.request({ origins: ["https://pbs.twimg.com/*"] }).catch(() => {})
   await saveSettings({ eyesOn: on })
   browser.runtime.sendMessage({ type: "eyesNow" }).catch(() => {})
+}
+/* ---------- Bulut ---------- */
+const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
+/** Ayarlar buluttan gelir ama Firefox izinleri gelmez: açık olan özelliklerin bu bilgisayarda eksik izinleri. */
+async function lacking(s: Settings) {
+  const { origins = [], permissions = [] } = await browser.permissions.getAll()
+  const want = [
+    ...(s.watchOn || (s.bigPics && s.bigPics !== "off") ? WATCH_HOSTS : []), ...((s.bigPics && s.bigPics !== "off") || s.favVideo ? ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*"] : []),
+    ...(s.fillOn ? FILL_HOSTS : []), ...(s.mapOn ? MAP_HOSTS : []), ...(s.xShow ? ["https://platform.twitter.com/*", "https://cdn.syndication.twimg.com/*", "https://pbs.twimg.com/*"] : []), ...(s.readPics || s.eyesOn ? ["https://pbs.twimg.com/*"] : []), ...(s.linksOn ? ["*://*/*"] : []),
+  ]
+  const all = origins.some(o => o === "*://*/*" || o === "<all_urls>")
+  return { origins: all ? [] : [...new Set(want)].filter(o => !origins.includes(o)), permissions: s.backupOn && !permissions.includes("downloads") ? ["downloads"] : [] }
+}
+const askCloud = async () => { const cloud = await browser.runtime.sendMessage({ type: "cloud?" }); set({ cloud: { ...cloud, lack: cloud.on && cloud.last ? await lacking((await DB.get("meta", "settings")) || state.settings) : undefined } }) }
+/** Düğmeden doğrudan çağrılmalı: izin penceresi yalnızca tıklamayla açılır. */
+export async function connectCloud() {
+  if (!(await browser.permissions.request({ origins: ["https://www.googleapis.com/*"], data_collection: ["websiteContent"] } as any))) return void toast("İzin verilmediği için Google Drive’a bağlanılmadı.")
+  toast("Açılan pencerede Google hesabını seç ve izin ver.")
+  if (await browser.runtime.sendMessage({ type: "cloudConnect" })) toast.success("Google Drive’a bağlandın. Arşivin arka planda eşitleniyor.")
+  else toast.error("Google Drive’a bağlanılamadı. Pencereyi kapatmadan izin verip yeniden dene.")
+  askCloud()
+}
+export const syncCloud = () => browser.runtime.sendMessage({ type: "cloudSync" }).catch(() => {})
+export async function leaveCloud() {
+  if (!confirm("Google Drive bağlantısı bu bilgisayarda kesilsin mi? Arşivin hem burada hem Drive’da kalır, ama artık eşitlenmez.")) return
+  await browser.runtime.sendMessage({ type: "cloudLeave" })
+  askCloud()
+}
+export async function allowLacking() {
+  if (await browser.permissions.request(state.cloud.lack as any)) for (const type of ["fillNow", "linksNow", "eyesNow", "keepMedia", "keep"]) browser.runtime.sendMessage({ type }).catch(() => {})
+  askCloud()
+}
+export function cloudText(c: Cloud) {
+  if (c.error) return ({ giris: "Google oturumun kapanmış. Eşitlemenin sürmesi için yeniden bağlan.", ag: "Google Drive’a şu an ulaşılamıyor. Birazdan kendiliğinden yeniden denenecek.", dolu: "Google Drive’ında yer kalmadı, arşivin eşitlenemiyor.", disk: "Bu bilgisayarda yeterli boş yer olmadığı için eşitleme durdu.", kapali: "Google tarafındaki kurulum eksik: Drive hizmeti açılmamış." } as Record<string, string>)[c.error] || "Eşitleme bir sorun yüzünden durdu. Birazdan yeniden denenecek."
+  const part = `%${Math.floor(c.part * 100)}`
+  if (c.busy) return { in: `Gönderilerin buluttan iniyor: ${part}.`, out: "Gönderilerin ve ayarların buluta gidiyor…", means: "Yapay zekânın okudukları eşitleniyor…", picsIn: `Resimlerin buluttan iniyor: ${part}. O sırada arşivini kullanabilirsin.`, picsOut: `Resimlerin buluta gidiyor: ${part}. Firefox açıkken arka planda ilerler.`, "": "Bulutla karşılaştırılıyor…" }[c.phase]
+  const at = c.last ? new Date(c.last).toLocaleString("tr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""
+  return `${at ? `Son eşitleme: ${at}.` : "Birazdan başlayacak."}${c.full === "drive" ? " Drive’ında az yer kaldığı için yeni resimler gönderilmiyor, gönderilerin ve ayarların eşitleniyor." : c.full === "disk" ? " Bu bilgisayarda az yer kaldığı için resimlerin bir bölümü inmedi." : ""}`
 }
 export function eyesText(e: Eyes) {
   if (e.error) return e.error === "yer" ? "Bilgisayarında yeterli boş yer olmadığı için resim tanıma kurulamadı." : e.error === "ag" ? "Resim tanıma internete ulaşamadı. Bağlantına bakıp yeniden dene." : "Resim tanıma bir sorun yüzünden durdu. Yeniden deneyebilirsin."
@@ -858,6 +898,7 @@ export function start() {
     if (m.type === "dates" && !document.hidden) set({ dates: m.state })
     if (m.type === "links" && !document.hidden) set({ links: m.state })
     if (m.type === "mind") { if (!document.hidden) set({ mind: m.state }); if (!m.state.phase && !m.state.error) learn() }
+    if (m.type === "cloud" && !document.hidden) { const was = state.cloud; set({ cloud: { ...m.state, lack: was.lack } }); if (was.busy && !m.state.busy) askCloud() }
     if (m.type === "eyes" && !document.hidden) set({ eyes: m.state })
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
@@ -865,12 +906,12 @@ export function start() {
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
-    askFill(); askDates(); askLinks(); askEyes(); checkUpdate()
+    askFill(); askDates(); askLinks(); askEyes(); askCloud(); checkUpdate()
     askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askLinks(); askMind(); askEyes(); askLive().then(autoUpdate) })
+  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askLinks(); askMind(); askEyes(); askCloud(); askLive().then(autoUpdate) })
 }

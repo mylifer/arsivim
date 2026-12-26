@@ -354,6 +354,9 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "links?") return linkState;
   if (m.type === "mind?") return askMind();
   if (m.type === "eyes?") return eyesState;
+  if (m.type === "cloud?") return cloudNow().then(c => ({ ...cloudState, on: !!c.on, email: c.email || "", last: c.last || 0, full: c.full || "" }));
+  if (m.type === "cloudConnect") return cloudConnect();
+  if (m.type === "cloudLeave") return cloudLeave();
   if (m.type === "mindFind") return findMind(m.q);
   if (m.type === "mindDrop") return dropMind();
   if (m.type === "spot?") return spotState;

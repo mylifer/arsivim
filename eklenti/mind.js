@@ -23,7 +23,7 @@ function openMind() {
   mind = new Worker("anlam.js");
   mind.onmessage = ({ data: m }) => {
     if (m.type === "state") { Object.assign(mindState, m.state); if (m.state.phase === "read") mindState.ready = true; tellMind(); }
-    if (m.type === "done") { mindBusy = false; Object.assign(mindState, { phase: "", error: m.error || "" }); tellMind(); restMind(); }
+    if (m.type === "done") { mindBusy = false; Object.assign(mindState, { phase: "", error: m.error || "" }); askMind().then(tellMind); restMind(); }
     if (m.type === "found") { mindAsk.get(m.n)?.(m.error ? { error: m.error } : m.list); mindAsk.delete(m.n); restMind(); }
   };
   mind.onerror = e => { console.error("Yapay zekâ durdu:", e.message); Object.assign(mindState, { phase: "", error: e.message || "durdu" }); closeMind(e.message); tellMind(); };
@@ -31,15 +31,18 @@ function openMind() {
 }
 async function runMind() {
   if (!(await settingsNow()).mindOn) { mind?.postMessage({ type: "stop" }); return; }
+  // Bulut o an okunanları birleştiriyorsa (cloud.js) biraz sonra başlanır.
+  if (cloudHolds) return void setTimeout(runMind, 20e3);
   mindBusy = true; mindState.error = "";
   openMind().postMessage({ type: "index" });
 }
-const findMind = q => new Promise(ok => {
+const findMind = async q => { while (cloudHolds) await sleep(200); return searchMind(q); };
+const searchMind = q => new Promise(ok => {
   mindAsk.set(++mindTurn, ok);
   openMind().postMessage({ type: "find", n: mindTurn, q });
 });
 async function askMind() {
-  mindState.ready = !!(await DB.get("meta", "anlam"))?.blocks;
+  mindState.ready = !!(await DB.get("meta", "anlam"))?.blocks && (await DB.keys("meta")).includes("anlam:model");
   return mindState;
 }
 async function dropMind() {

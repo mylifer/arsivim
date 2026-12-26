@@ -6,19 +6,20 @@ import { execFileSync } from "node:child_process";
 
 // Mozilla'nın denetçisine not. En çok 3.000 karakter olabilir, uzunu geri çevrilir.
 const NOTE = [
-  "Personal add-on. It reads the user's own liked/saved lists on Instagram, X, YouTube and Reddit during a scan into IndexedDB. The archive is never sent anywhere. All code is bundled.",
+  "Personal add-on. It reads the user's own liked/saved lists on Instagram, X, YouTube and Reddit during a scan into IndexedDB. The archive leaves the computer only through the Google Drive option below. All code is bundled.",
   "Everything below is off until the user turns it on, uses optional permissions and sends no cookies unless stated.",
-  "Version check: hourly GET of this repository's latest release at api.github.com, no user data.",
-  "Checking (Instagram embed page, YouTube and X oEmbed): whether a saved post still exists.",
-  "Map: drawn from bundled data (arayuz/harita/veri.mjs), places matched locally. After Sokakları aç (also the optional websiteContent data permission), short place strings found in posts (street plus city, never the post) are looked up at Nominatim, under 1 per second (finder.js); map tiles come from tiles.openfreemap.org via the unmodified maplibre-gl 6 npm package (ui/harita).",
-  "Categories: a small linear model trained locally on the user's sorted posts (categories.js).",
-  "Media saving (saver.js): pictures/videos of the user's saved posts into IndexedDB; without a public address the post is opened once in a background tab. Play button: X/Instagram videos stream in a video element; YouTube plays in its embed iframe (www.youtube-nocookie.com; position and end arrive by postMessage), where webRequest adds the Referer YouTube requires, only for the add-on's own frame.",
+  "Version check: hourly GET of this repository's latest release at api.github.com.",
+  "Google Drive sync (cloud.js, bulut.js): after Bağlan (websiteContent data permission) and a Google sign-in through identity.launchWebAuthFlow with only the drive.file scope, posts, settings and saved media are synced to the user's own Drive folder. No other server is involved.",
+  "Checking (Instagram embed page, YouTube/X oEmbed): does a saved post still exist.",
+  "Map: drawn from bundled data (arayuz/harita/veri.mjs), places matched locally. After Sokakları aç (websiteContent data permission), short place strings from posts (street plus city) are looked up at Nominatim, under 1 per second (finder.js); tiles come from tiles.openfreemap.org via unmodified maplibre-gl 6 (ui/harita).",
+  "Categories: a small model trained locally (categories.js).",
+  "Media saving (saver.js): pictures/videos of the user's saved posts into IndexedDB; without a public address the post is opened once in a background tab. Play button: X/Instagram videos stream in a video element; YouTube plays in its embed iframe, where webRequest adds the Referer YouTube requires, only for the add-on's own frame.",
   "Account names (filler.js): old likes are looked up by number at the X oEmbed endpoint. YouTube dates (dater.js): the public page of each saved video is read for its date.",
-  "Old X pictures (X’ten göster, Resimleri getir): the opened post and old posts visible on screen, one at a time, load in the official X embed iframe (platform.twitter.com/embed/Tweet.html, dnt=true). The iframe response is read with filterResponseData, only when the top frame is the add-on page, to store that picture locally.",
-  "Link titles (linker.js, optional all-sites permission): links inside saved tweets are resolved via t.co and the first part of the linked page is fetched to keep its title and description text; nothing from it is executed.",
-  "Reddit (after Al on a Reddit row): in the scan tab the user's own saved and upvoted lists are requested as JSON from www.reddit.com with the user's session; pictures come from redd.it.",
+  "Old X pictures (X’ten göster, Resimleri getir): posts visible on screen load one at a time in the official X embed iframe (platform.twitter.com/embed/Tweet.html, dnt=true). The iframe response is read with filterResponseData, only when the top frame is the add-on page, to store that picture locally.",
+  "Link titles (linker.js, optional all-sites permission): links in saved tweets are resolved via t.co and the start of the linked page is fetched for its title and description text; nothing is executed.",
+  "Reddit (after Al on a Reddit row): in the scan tab the user's own saved and upvoted lists are requested as JSON with the user's session.",
   "Search by meaning (mind.js, anlam.js) and picture recognition (eyes.js, gorme.js), each after the user turns it on: a fixed revision of a MiniLM / SigLIP2 ONNX model (data only, SHA-256 checked) is downloaded once from huggingface.co. Inference is local, in workers with the bundled, unmodified onnxruntime-web 1.31.1 and @huggingface/tokenizers 0.2.0 (npm, arayuz/anlam.mjs); no post, picture or query is sent.",
-  "Context menu item: reads the current page (activeTab). Picture text: bundled Tesseract.js 7.0.0 (npm, unmodified, arayuz/okuma.mjs), all local.",
+  "Context menu item: reads the current page (activeTab). Picture text: bundled Tesseract.js 7.0.0 (npm, unmodified), local.",
   "Build: only eklenti/ui is built (React, Tailwind CSS, shadcn/ui): `npm ci && npm run build` in arayuz/, Node 22. All other files are source.",
 ].join("\n");
 // Mozilla satır sonlarını iki karakter sayar.

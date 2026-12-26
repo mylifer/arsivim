@@ -87,7 +87,8 @@ async function index() {
       await load();
       const todo = (await DB.all()).filter(i => !i.hidden).sort((a, b) => b.order - a.order).map(i => ({ id: i.id, t: said(i) })).filter(i => /\p{L}{3}/u.test(i.t));
       const left = todo.filter(i => read.sigs[read.at.get(i.id)] !== i.t.length), total = todo.length;
-      if (!left.length) { tell({ phase: "", left: 0, total }); continue; }
+      // Başka bilgisayarda okunanlar buluttan geldiyse okunacak bir şey kalmamış olabilir, model yine de gerekir.
+      if (!left.length && (!total || (await DB.keys("meta")).includes(FILES[0].key))) { tell({ phase: "", left: 0, total }); continue; }
       tell({ phase: "down", part: 0, left: left.length, total });
       if (!(await downloadModel(AT, FILES, () => on, part => tell({ phase: "down", part })))) break;
       let done = 0, spent = 0, told = 0;

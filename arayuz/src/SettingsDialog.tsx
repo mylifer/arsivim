@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnLinks, linksText, turnMind, turnEyes, eyesText, turnShow, useArchive } from "./archive"
+import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnLinks, linksText, turnMind, turnEyes, eyesText, turnShow, connectCloud, syncCloud, leaveCloud, cloudText, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -17,7 +17,7 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items, videos, fill, dates, links, mind, eyes } = useArchive()
+  const { settings: s, saved, items, videos, fill, dates, links, mind, eyes, cloud } = useArchive()
   const [big, setBig] = useState({ n: 0, gb: 0 })
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
@@ -77,6 +77,17 @@ function Body() {
     <>
       <DialogHeader><DialogTitle className="text-xl">Ayarlar</DialogTitle><DialogDescription>Burada açtıkların kendiliğinden çalışır, senin bir şey yapman gerekmez.</DialogDescription></DialogHeader>
       <div className="divide-y [&>*]:py-4 [&>*:last-child]:pb-0">
+        {cloud.ready && <Line id="cloudOn" title="Google Drive ile eşitle" text="Gönderilerin, ayarların, taramaların, resimlerin ve yapay zekânın öğrendikleri Drive’ındaki “Arşivim” klasöründe durur. Başka bir bilgisayarda da bağlanınca hepsi oraya iner, sonra iki bilgisayar birbirini günceller. Arşivim, Drive’ındaki öteki dosyaları göremez."
+          control={cloud.on ? <span /> : <Button id="cloudOn" size="sm" onClick={connectCloud}>Bağlan</Button>}>
+          {cloud.on && <div className="mt-2 grid gap-2 text-sm">
+            {cloud.email && <p className="text-muted-foreground">Bağlı hesap: {cloud.email}</p>}
+            <p id="cloudState" className={cloud.error ? "font-medium text-destructive" : "font-medium"}>{cloudText(cloud)}</p>
+            <div className="flex flex-wrap gap-2">
+              {cloud.error === "giris" ? <Button size="sm" onClick={connectCloud}>Yeniden bağlan</Button> : <Button size="sm" variant="secondary" disabled={cloud.busy} onClick={syncCloud}>Şimdi eşitle</Button>}
+              <Button size="sm" variant="ghost" onClick={leaveCloud}>Bağlantıyı kes</Button>
+            </div>
+          </div>}
+        </Line>}
         <Line id="backupOn" title="Otomatik yedek" text="Haftada bir, İndirilenler klasörünün içindeki Arsivim klasörüne bir yedek dosyası bırakır. Son dört yedek saklanır."
           control={<Switch id="backupOn" checked={!!s.backupOn} disabled={busy} onCheckedChange={turnBackup} />}>
           {s.backupOn && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
