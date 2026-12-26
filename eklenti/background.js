@@ -343,6 +343,7 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
     return startScan(m.keys, m.mode, m.auto);
   }
   if (m.type === "backupNow") return autoBackup();
+  if (m.type === "mediaChanged") return mediaChanged(m.kind, m.id);
   if (m.type === "backup?") return { busy: !!backingUp, part: mediaPart };
   if (m.type === "backupAgain") return DB.clear("meta", "mediaDone").then(async () => { const b = await DB.get("meta", "backup"); if (b) await DB.put("meta", "backup", { ...b, media: undefined }); return autoBackup(); });
   if (m.type === "keep") return void keep();
@@ -361,7 +362,7 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m.type === "passing") { passing.add("x:" + m.id); return true; }
   if (m.type === "takeThread") return takeThread(m.id);
   if (m.type === "keepMedia") return keepMedia();
-  if (m.type === "dropBig") return DB.clear("big").then(notify);
+  if (m.type === "dropBig") return DB.clear("big").then(() => mediaChanged("big")).then(notify);
   if (m.type === "showScan") return showScan();
   if (m.type === "stopScan") return void browser.tabs.remove([...scans].filter(([, s]) => running().includes(s)).map(([id]) => id));
   if (m.type === "openApp") return void openApp();

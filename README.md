@@ -21,11 +21,19 @@ Arşivim saatte bir ve her açılışta yeni sürüm var mı diye GitHub'daki s�
 
 YouTube'da kaydettiğin videolar "Daha sonra izle"den ve oynatma listelerinden gelir. YouTube bölümündeki "Kaydedilenler" satırında "Al"a basınca ikisi de sırayla alınır, listelerini kendisi bulur. Başka kanalların listeleri yalnızca sen istersen alınır.
 
-Sol alttaki "Menü"de bulunan "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar. Ana sayfada şu paneller var: yeni gelenler, emin olunamayan gönderi, harita, yıllar, sonra bakılacaklar, taramalar ve geçmişten bir anı.
+Sol alttaki "Menü"de bulunan "Ayrı pencerede aç", Arşivim'i sekmesiz bir uygulama penceresinde açar. Ana sayfada şu paneller var: yeni gelenler, emin olunamayan gönderi, harita, yıllar, sonra bakılacaklar, taramalar ve günün seçkisi.
 
 Reddit'te kaydettiklerin ve yukarı oy verdiklerin alınır. "Hesap" yerine topluluk durur (r/Cooking gibi), Hesaplar sayfasından bir topluluğun tamamını bir kategoriye verebilirsin. İlk seferde Firefox Reddit için izin sorar.
 
 Kısayollar: `/` arama, sağ ve sol ok tuşları gönderiler arasında gezme, ⌘ (Ctrl) ya da ⇧ ile tıklama çoklu seçim.
+
+## Videolar
+
+"Videolar" sayfası arşivindeki videoları art arda oynatır. Üstten bir kategori seç ve ▶ düğmesine bas: biri bitince sıradaki başlar, açılmayan atlanır. İzlediklerin işaretlenir ve listeden düşer, yarım bıraktığın video kaldığı yerden sürer. Video kendi sitesinden oynar, bilgisayarına yazılmaz.
+
+## Günün seçkisi
+
+Ana sayfada her gün eski beğenilerinden on tanesi çıkar. "Kalsın", "Favori" ya da "Çıkar"a bas; klavyede 1, 2 ve 3 aynı işi görür. "Kalsın" dediğin bir daha sorulmaz, "Çıkar" yalnızca arşivinden çıkarır.
 
 ## Kategoriler
 
@@ -50,7 +58,7 @@ Gelen zip dosyasını "Yenileri al" penceresindeki "Dosya seç" ile ekle.
 
 ## Başka sitelerden eklemek
 
-Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi seç. Bağlantıya sağ tıklarsan bağlantının gittiği sayfa, yazı seçip sağ tıklarsan seçtiğin yazı da eklenir. Bunlar "Diğer siteler" platformunda durur. Uzun bir tweet zincirini, gönderinin içindeki "Zincirin tamamını al" ile tek parça saklayabilirsin.
+Bir haberde, tarifte, videoda ya da resimde sağ tıkla ve "Arşivime ekle"yi seç. Bağlantıya sağ tıklarsan bağlantının gittiği sayfa, yazı seçip sağ tıklarsan seçtiğin yazı da eklenir. Bunlar "Diğer siteler" platformunda durur. Uzun bir tweet zincirini, gönderinin içindeki ⋯ menüsünde duran "Devamı varsa al" ile tek parça saklayabilirsin.
 
 ## Telefonda bakmak
 
@@ -67,13 +75,15 @@ Sol alttaki "Menü"de duran Ayarlar'dan açılır:
 - **Anlamına göre arama:** Kelimeler birebir geçmese de ilgili gönderileri bulur. Bir şey arayıp "Anlamına göre ara"ya bas. İlk seferde bilgisayarına küçük bir yapay zekâ kurulur (130 MB) ve gönderilerin arka planda bir kez okunur. Sonra yalnızca düğmeye bastığında ve yeni gönderi gelince çalışır. Yazıların ve aramaların hiçbir yere gönderilmez.
 - **Resimlerdeki yazıları oku:** Resmin içinde yazanlar da aramada bulunur. Bilgisayarında okunur, hiçbir yere gönderilmez.
 - **Videoyu burada izle:** Gönderiyi açıp resmin üstündeki ▶ düğmesine bas. Video kendi sitesinden oynar, bilgisayarına yazılmaz. YouTube videoları YouTube'un çerezsiz oynatıcısında açılır; ilk seferinde Firefox izin sorar ve YouTube'a uygulamanın adı ("arsivim.local") gider. Silinmiş, gizlenmiş ya da sahibi başka yerde oynatılmasına izin vermemiş videolar açılmaz. Reddit videoları kendi sitesinde açılır.
-- **Favori videoları sakla:** X ve Instagram videolarını saklar. Tek bir video için gönderinin içindeki "Videoyu sakla"ya bas. YouTube videoları saklanmaz.
+- **Favori videoları sakla:** X ve Instagram videolarını saklar. Tek bir video için gönderinin içindeki ⋯ menüsünden "Videoyu sakla"yı seç. YouTube videoları saklanmaz.
 
-"Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
+⋯ menüsündeki "Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
 
 ## Yedek
 
-Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin. Geri yüklemek için dosyayı "Yenileri al" penceresinden ekle.
+Verilerin yalnızca bu Firefox'ta durur. Eklentiyi kaldırırsan silinir. Sol alttaki "Menü"de duran Ayarlar'dan "Otomatik yedek"i bir kez aç: haftada bir, İndirilenler içindeki Arsivim klasörüne yedek bırakır ve son dördünü saklar. İstersen "Yedek indir" ile kendin de alabilirsin.
+
+Altındaki "Resimleri ve videoları da yedekle" anahtarı, arşivindeki bütün resimleri ve sakladığın videoları aynı klasöre ayrı zip dosyaları olarak yazar. Sonraki haftalarda yalnızca yeni gelenler eklenir, bu yüzden eski zip dosyalarını silme. Geri yüklemek için dosyaların hepsini "Yenileri al" penceresinden ekle.
 
 ## Kendiliğinden yapılanlar
 

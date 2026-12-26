@@ -26,13 +26,14 @@ export function useLists() {
     return rank ? list.sort((a, b) => rank.get(b.id)! - rank.get(a.id)!) : sorted(list, s.sort)
   }, [base, s.nav, s.tag, s.sort, s.where])
   const counts = useMemo(() => {
-    const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
+    const cat = new Map<string, number>(), col = new Map<string, number>(), n = { all: base.length, videos: 0, fav: 0, later: 0, notes: 0, unsure: 0, none: 0, recipes: 0, gone: 0 }
     for (const i of base) {
       if (bare(i)) { n.gone++; n.all--; continue }
       if (i.cat) cat.set(i.cat, (cat.get(i.cat) || 0) + 1)
       else if (i.maybe) n.unsure++
       else n.none++
       if (i.fav) n.fav++
+      if (inNav(i, { kind: "videos" })) n.videos++
       if (i.later) n.later++
       if (i.note) n.notes++
       if (i.gone) n.gone++
@@ -79,12 +80,12 @@ export function Heading({ shown, className }: { shown: Item[]; className?: strin
   return (
     <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-2", className)}>
       <h2 className="mr-2 text-[30px] leading-tight font-bold tracking-[-.03em]">{navName(nav)}</h2>
-      <span role="status" className="mr-auto text-muted-foreground">{rank && !shown.length ? `“${q}” anlamına yakın gönderi bulunamadı` : `${num(shown.length)} gönderi`}{rank ? `${shown.length ? `, “${q}” anlamına en yakın olanlar` : ""}${s.mind.left > 0 && s.mind.total ? `. Arşivinin %${Math.floor(100 - (100 * s.mind.left) / s.mind.total)} kadarı okundu, okundukça sonuçlar artar` : ""}` : fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
+      <span role="status" className="mr-auto text-muted-foreground">{rank && !shown.length ? `“${q}” anlamına yakın gönderi bulunamadı` : `${num(shown.length)} ${nav.kind === "videos" ? "video" : "gönderi"}`}{rank ? `${shown.length ? `, “${q}” anlamına en yakın olanlar` : ""}${s.mind.left > 0 && s.mind.total ? `. Arşivinin %${Math.floor(100 - (100 * s.mind.left) / s.mind.total)} kadarı okundu, okundukça sonuçlar artar` : ""}` : fixed ? `. “${q}” bulunamadı, “${fixed}” arandı.` : q && `, “${q}” araması`}</span>
       <MeantButton />
       {nav.kind === "unsure" && shown.length > 0 && <Button size="sm" onClick={() => set({ panel: "review" })}>Birlikte bakalım</Button>}
       {nav.kind === "col" && <CollectionActions id={nav.id} />}
       {nav.kind === "acc" && <AccountCat id={nav.id} name={navName(nav)} />}
-      {shown.length > 0 && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && <>
+      {shown.length > 0 && nav.kind !== "stats" && nav.kind !== "people" && nav.kind !== "map" && nav.kind !== "videos" && <>
         {!picked.size && <Button size="sm" variant="ghost" onClick={() => set({ picked: new Set(shown.map(i => i.id)) })}>Hepsini seç</Button>}</>}
     </div>
   )
@@ -106,6 +107,7 @@ const HINT: Partial<Record<Nav["kind"], string>> = {
   unsure: "Emin olamadığım gönderi kalmadı.",
   recipes: "Yazısında malzeme listesi olan gönderiler burada toplanır.",
   gone: "Silinen ya da gizlenen gönderi bulunmadı.",
+  videos: "Arşivindeki videolar burada art arda izlenir.",
   none: "Her gönderinin bir kategorisi var.",
   col: "Gönderileri açıp “Koleksiyona ekle” diyerek buraya koyabilirsin.",
 }

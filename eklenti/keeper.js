@@ -101,7 +101,7 @@ async function backupMedia(day, was, keep) {
 /* Resmi değişen ya da silinen gönderi bir sonraki yedekte yeniden yazılır. */
 async function mediaChanged(kind, id) {
   const d = await DB.get("meta", "mediaDone");
-  if (d?.[kind]?.includes(id)) await DB.put("meta", "mediaDone", { ...d, [kind]: d[kind].filter(x => x !== id) });
+  if (d?.[kind] && (!id || d[kind].includes(id))) await DB.put("meta", "mediaDone", { ...d, [kind]: id ? d[kind].filter(x => x !== id) : [] });
 }
 async function backupIfDue() {
   const [s, b] = await Promise.all([settingsNow(), DB.get("meta", "backup")]);

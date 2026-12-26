@@ -1,18 +1,18 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, MoreHorizontal, NotebookPen, Plus, Shapes, Users } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChartNoAxesColumn, ChefHat, CircleHelp, Clock, CloudOff, Folder, Heart, House, Images, Map, MonitorPlay, MoreHorizontal, NotebookPen, Plus, Shapes, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { hasPic, lacksPic, navName, newCollection, num, sameNav, set, useArchive, type Item, type Nav } from "./archive"
+import { hasPic, lacksPic, navName, newCollection, num, plays, sameNav, set, useArchive, type Item, type Nav } from "./archive"
 import { Detail } from "./Detail"
 import { Posts, nav as walk } from "./Posts"
 import { AppMenu, BulkBar, Filters, LayoutSwitch, NameDialog } from "./menus"
 import { Masa, Today } from "./Masa"
-import { plays } from "./Media"
 import { Pic } from "./Pic"
 import { MapView } from "./MapView"
 import { People } from "./People"
 import { Stats } from "./Stats"
+import { Videos } from "./Videos"
 import { Empty, go, Heading, keepForToast, Notices, SearchBox, Topics, useLists } from "./shared"
 
 const icon = "size-4.5 shrink-0"
@@ -49,6 +49,7 @@ export function Kitaplik() {
           <ul>
             <Row to={{ kind: "home" }}><House className={icon} /></Row>
             <Row to={{ kind: "all" }} n={counts.all}><Images className={icon} /></Row>
+            {counts.videos > 0 && <Row to={{ kind: "videos" }} n={counts.videos}><MonitorPlay className={icon} /></Row>}
             <Row to={{ kind: "fav" }} n={counts.fav}><Heart className={icon} /></Row>
             <Row to={{ kind: "later" }} n={counts.later}><Clock className={icon} /></Row>
             <Row to={{ kind: "notes" }} n={counts.notes}><NotebookPen className={icon} /></Row>
@@ -79,19 +80,19 @@ export function Kitaplik() {
       <main id="scroll" ref={scroller} className={cn("min-w-0 flex-1 overflow-y-auto px-5.5", home ? "bg-desk pb-8" : "pb-24")}>
         <div data-bar className={cn("sticky top-0 z-30 -mx-5.5 flex flex-wrap items-center gap-2.5 px-5.5 py-4 backdrop-blur", home ? "bg-desk/95" : "bg-background/95")}>
           <select aria-label="Bölüm" className="h-10 w-full rounded-md border bg-background px-3 font-medium md:hidden" value={JSON.stringify(nav)} onChange={e => go(JSON.parse(e.target.value))}>
-            {[...(["home", "all", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
+            {[...(["home", "all", "videos", "fav", "later", "notes", "unsure", "recipes", "gone", "map", "people", "stats"] as const).map(kind => ({ kind })), ...s.settings.categories.map(c => ({ kind: "cat" as const, id: c.id })), { kind: "none" as const }, ...s.settings.collections.map(c => ({ kind: "col" as const, id: c.id })), ...(nav.kind === "place" || nav.kind === "acc" ? [nav] : [])].map(n => <option key={JSON.stringify(n)} value={JSON.stringify(n)}>{navName(n)}</option>)}
           </select>
           {home && <Today className="mr-auto" />}
           <SearchBox className={cn("min-w-40", home ? "flex-1 bg-panel sm:max-w-72" : "flex-1")} placeholder={nav.kind === "home" || nav.kind === "all" || nav.kind === "stats" || nav.kind === "people" || nav.kind === "map" ? "Gönderilerde ara" : `${navName(nav)} içinde ara`} />
           {!home && <Filters />}
-          {shown.length > 0 && !home && nav.kind !== "map" && nav.kind !== "people" && nav.kind !== "stats" && <LayoutSwitch />}
+          {shown.length > 0 && !home && nav.kind !== "map" && nav.kind !== "people" && nav.kind !== "stats" && nav.kind !== "videos" && <LayoutSwitch />}
           <Button size="lg" onClick={() => set({ panel: "scan" })}>Yenileri al</Button>
           <span className="flex gap-2 md:hidden"><AppMenu /></span>
         </div>
         <Notices className={cn("mb-4", home && "[&>div]:bg-panel")} />
         {s.items.length > 0 && !home && <Heading shown={shown} className="mb-1" />}
         {nav.kind === "cat" && <Topics base={base} className="mt-1 mb-3" />}
-        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
+        {home ? <Masa /> : nav.kind === "map" && s.items.length ? <MapView items={shown} /> : nav.kind === "people" && shown.length ? <People items={shown} scroller={scroller} /> : nav.kind === "stats" && shown.length ? <Stats items={shown} /> : nav.kind === "videos" && shown.length ? <Videos items={shown} /> : shown.length ? <Posts items={shown} scroller={scroller} /> : <Empty />}
       </main>
       <Dialog open={!!open && !s.pane} onOpenChange={o => !o && set({ open: null })}>
         {open && !s.pane && (

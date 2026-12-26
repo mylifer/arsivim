@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ChevronRight, RotateCw, Shuffle } from "lucide-react"
+import { ChevronRight, RotateCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { bare, catName, day, hasPic, lacksPic, memories, num, PLATFORMS, set, setCat, surprise, title, useArchive, who, type Item, type Memory, type Nav, type Platform } from "./archive"
+import { bare, catName, hasPic, lacksPic, num, PLATFORMS, set, setCat, title, useArchive, who, type Item, type Nav, type Platform } from "./archive"
 import { nav as walk } from "./Posts"
+import { Daily } from "./Daily"
 import { MiniMap } from "./MapView"
 import { Pic, VideoMark } from "./Pic"
 import { questions } from "./ReviewDialog"
@@ -89,6 +90,7 @@ export function Masa() {
           </div>
         </section>
         {ask.length > 0 && <Question key={ask[0].id} item={ask[0]} left={ask.length} onOpen={() => open([ask[0]], ask[0])} />}
+        <Daily onOpen={i => open([i], i)} />
         <section aria-label="Harita" className={cn(PANEL, "overflow-hidden p-0 @4xl:col-span-7")}>
           <div className="px-5 pt-5"><Head more="Haritayı aç" to={{ kind: "map" }}>Harita</Head></div>
           <MiniMap />
@@ -104,7 +106,6 @@ export function Masa() {
           ))}</ul> : <p className="text-muted-foreground">Bir gönderiyi açıp saat simgesine basınca burada bekler.</p>}
         </section>
         <section aria-label="Taramalar" className={cn(PANEL, "pb-2.5 @4xl:col-span-6")}><Head>Taramalar</Head><Scans /></section>
-        <Past items={items} pics={pics} onOpen={i => open([i], i)} />
       </div>
     </div>
   )
@@ -185,25 +186,5 @@ function Scans() {
         )
       })}
     </ul>
-  )
-}
-
-function Past({ items, pics, onOpen }: { items: Item[]; pics: Set<string>; onOpen: (i: Item) => void }) {
-  // Yenilenen liste, bakılan anıyı değiştirmesin diye yalnızca ilk açılışta ve sayı değişince seçilir.
-  const list = useMemo(() => memories(items, pics), [items.length, pics.size])
-  const [at, setAt] = useState(0), [extra, setExtra] = useState<Memory | null>(null)
-  const m = extra || list[at]
-  if (!m) return null
-  const i = m.item
-  return (
-    <section aria-label="Geçmişten" className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-tint @2xl:flex-row">
-      <button type="button" onClick={() => onOpen(i)} aria-label="Gönderiyi aç" className={cn("relative h-[240px] shrink-0 overflow-hidden @2xl:w-[42%]", RING)}><Pic key={i.id} item={i} large={i.platform === "x"} plain /><VideoMark item={i} /></button>
-      <div className="flex min-w-0 flex-col items-start justify-center gap-2 px-6 py-6 @2xl:px-9">
-        <p className="font-semibold text-mark">{m.label}</p>
-        <p className={cn("line-clamp-3 font-bold tracking-[-.03em] text-balance [overflow-wrap:anywhere]", title(i).length > 70 ? "text-xl leading-snug" : "text-[30px] leading-[1.12]")}>{title(i)}</p>
-        <p className="text-muted-foreground">{who(i)}, {[PLATFORMS[i.platform], day(i.likedAt || i.date)].filter(Boolean).join(", ")}</p>
-        <div className="mt-2 flex flex-wrap gap-2"><Button size="lg" onClick={() => onOpen(i)}>Aç</Button><Button size="lg" variant="ghost" onClick={() => (!extra && at + 1 < list.length ? setAt(at + 1) : setExtra(surprise()))}><Shuffle />Başka bir anı</Button></div>
-      </div>
-    </section>
   )
 }

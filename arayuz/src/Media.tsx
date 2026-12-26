@@ -1,20 +1,54 @@
 import { useEffect, useRef, useState } from "react"
-import { ListTree, ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, Play, Search, Trash2, Video } from "lucide-react"
+import { ArchiveX, ListTree, ChevronDown, ChevronLeft, ChevronRight, Download, LoaderCircle, MoreHorizontal, Play, Search, Trash2, Video } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { hasPic, load, now, set, title, useArchive, who, type Item } from "./archive"
+import { hasPic, keepStop, load, now, patch, plays, remove, set, stoppedAt, title, useArchive, who, type Item } from "./archive"
 import { Pic, VideoMark } from "./Pic"
 
-const VIDEO_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"]
-/** Arşive indirilmeden, kendi sitesinden oynatılabilecek video. Reddit'in videoları ses ve görüntüyü ayrı verir, burada oynamaz. */
-export const plays = (i: Item) => !i.gone && (i.platform === "youtube" || (i.kind === "video" && (i.platform === "x" || i.platform === "instagram")))
+export const VIDEO_HOSTS = ["https://cdn.syndication.twimg.com/*", "https://video.twimg.com/*", "https://api.x.com/*"]
 // Bulunan adresler Arşivim açık kaldıkça yeniden sorulmaz.
 const known = new Map<string, string>()
+export const YT = "https://www.youtube-nocookie.com"
+const done = (i: Item) => { if (!i.seen) patch([i.id], { seen: Date.now() }) }
+
+/* YouTube'un oynatıcısı: konumu, bitişi ve hatayı resmî ileti yoluyla bildirir; sayfaya YouTube'un betiği yüklenmez. */
+function Tube({ item: i, onEnd, onFail }: { item: Item; onEnd?: () => void; onFail?: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null), [from] = useState(() => stoppedAt(i.id)), [no, setNo] = useState(false)
+  const tell = useRef({ onEnd, onFail })
+  tell.current = { onEnd, onFail }
+  useEffect(() => {
+    let whole = 0, sec = 0, kept = 0, ended = false, heard = false
+    const say = (m: object) => frame.current?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: "widget", ...m }), YT)
+    const hello = setInterval(() => { if (heard) return clearInterval(hello); say({ event: "listening" }) }, 500)
+    const on = (e: MessageEvent) => {
+      if (e.origin !== YT || e.source !== frame.current?.contentWindow) return
+      let m: { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number } | number }
+      try { m = JSON.parse(e.data) } catch { return }
+      if (!heard) { heard = true; say({ event: "command", func: "addEventListener", args: ["onError"] }) }
+      if (m.event === "onError") { setNo(true); tell.current.onFail?.() }
+      if (typeof m.info !== "object" || !m.info) return
+      whole = m.info.duration || whole; sec = m.info.currentTime ?? sec
+      if (Math.abs(sec - kept) > 5) { kept = sec; keepStop(i.id, sec, whole) }
+      if (whole && sec > whole * 0.9) done(now().items.find(x => x.id === i.id) || i)
+      if (m.info.playerState === 0 && !ended) { ended = true; done(now().items.find(x => x.id === i.id) || i); keepStop(i.id, 0, whole); tell.current.onEnd?.() }
+      if (m.info.playerState === 1) ended = false
+    }
+    addEventListener("message", on)
+    return () => { clearInterval(hello); removeEventListener("message", on); if (sec) keepStop(i.id, sec, whole) }
+  }, [i.id])
+  return (
+    <div className="relative size-full bg-black">
+      <iframe ref={frame} data-player title={title(i)} className="block size-full border-0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen
+        src={`${YT}/embed/${encodeURIComponent(i.id.slice(8))}?autoplay=1&playsinline=1&rel=0&hl=tr&enablejsapi=1${from ? `&start=${from}` : ""}`} />
+      {no && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 px-4 py-3 text-center text-sm text-white">Sahibi bu videonun burada oynatılmasına izin vermiyor ya da video kaldırılmış.</p>}
+    </div>
+  )
+}
 
 /** Yalnızca ▶'ya basılınca kurulur. YouTube kendi oynatıcısının çerezsiz adresinde, ötekiler Firefox'un oynatıcısında açılır. */
-function Player({ item: i }: { item: Item }) {
+export function Player({ item: i, onEnd, onFail }: { item: Item; onEnd?: () => void; onFail?: () => void }) {
   const [url, setUrl] = useState(""), [error, setError] = useState(""), [round, setRound] = useState(0)
   const at = useRef<{ on: boolean; fresh: boolean; blob: string }>({ on: true, fresh: false, blob: "" })
   const yt = i.platform === "youtube"
@@ -33,6 +67,7 @@ function Player({ item: i }: { item: Item }) {
     if (!yt) ask(false)
     return () => { me.on = false; if (me.blob) URL.revokeObjectURL(me.blob) }
   }, [i.id, round])
+  useEffect(() => { if (error) onFail?.() }, [error])
   // Site doğrudan oynatmaya izin vermezse video geçici olarak belleğe alınır; adresin süresi dolmuşsa yenisi sorulur.
   async function failed() {
     const me = at.current, bad = url
@@ -52,29 +87,38 @@ function Player({ item: i }: { item: Item }) {
       else ask(true)
     }
   }
-  if (yt) return <iframe key={i.id} data-player title={title(i)} className="block size-full border-0 bg-black" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.id.slice(8))}?autoplay=1&playsinline=1&rel=0&hl=tr`} />
+  if (yt) return <Tube key={i.id} item={i} onEnd={onEnd} onFail={onFail} />
   if (error) return (
     <div role="alert" className="grid size-full place-items-center bg-black p-6 text-center text-white">
       <div className="max-w-80 text-sm"><p className="mb-4">{error}</p><Button size="sm" variant="secondary" onClick={() => setRound(round + 1)}>Yeniden dene</Button></div>
     </div>
   )
   if (!url) return <div role="status" className="grid size-full place-items-center bg-black text-white"><span className="flex items-center gap-2 text-sm"><LoaderCircle className="size-5 animate-spin" aria-hidden />Video açılıyor…</span></div>
-  return <video key={url} data-player src={url} controls autoPlay playsInline onError={failed} className="block size-full bg-black object-contain" />
+  return <Film key={url} item={i} src={url} onEnd={onEnd} onError={failed} />
+}
+
+/** Firefox'un oynatıcısı: kaldığı yerden başlar, sonuna gelince izlendi sayılır. */
+function Film({ item: i, src, poster, auto = true, onEnd, onError, className }: { item: Item; src: string; poster?: string; auto?: boolean; onEnd?: () => void; onError?: () => void; className?: string }) {
+  const kept = useRef(0)
+  return <video data-player src={src} poster={poster} controls autoPlay={auto} playsInline onError={onError} className={cn("block size-full bg-black object-contain", className)}
+    onLoadedMetadata={e => { const t = stoppedAt(i.id), v = e.currentTarget; if (t && t < v.duration) v.currentTime = t }}
+    onTimeUpdate={e => { const v = e.currentTarget; if (Math.abs(v.currentTime - kept.current) > 5) { kept.current = v.currentTime; keepStop(i.id, v.currentTime, v.duration) } if (v.currentTime > v.duration * 0.9) done(i) }}
+    onEnded={() => { keepStop(i.id, 0, 1); done(i); onEnd?.() }} />
 }
 
 /** Gönderinin resmi, varsa saklanan bütün büyük resimleri ya da saklanan videosu. */
-export function Media({ item: i, className }: { item: Item; className?: string }) {
+export function Media({ item: i, className, auto, onEnd, onFail }: { item: Item; className?: string; /** Videolar sayfası: basmadan başlar */ auto?: boolean; onEnd?: () => void; onFail?: () => void }) {
   const { videos, pics } = useArchive(), kept = videos.has(i.id)
   const [urls, setUrls] = useState<{ id: string; pics: string[]; video: string }>({ id: "", pics: [], video: "" })
   const [at, setAt] = useState(0)
-  const [playing, setPlaying] = useState("")
+  const [playing, setPlaying] = useState(auto ? i.id : "")
   async function play() {
     // İzin penceresi yalnızca doğrudan tıklamayla açılabilir. Adresi bilinen video için izin gerekmez.
-    const need = i.platform === "youtube" ? ["https://www.youtube-nocookie.com/*"] : i.platform === "x" && !i.video && !known.has(i.id) ? VIDEO_HOSTS : null
+    const need = i.platform === "youtube" ? [YT + "/*"] : i.platform === "x" && !i.video && !known.has(i.id) ? VIDEO_HOSTS : null
     if (need && !(await browser.permissions.request({ origins: need }))) return void toast("İzin verilmediği için video açılamadı.")
     setPlaying(i.id)
   }
-  useEffect(() => setPlaying(""), [i.id])
+  useEffect(() => setPlaying(auto ? i.id : ""), [i.id])
   useEffect(() => {
     let on = true, made: string[] = []
     const url = (b: Blob) => { const u = URL.createObjectURL(b); made.push(u); return u }
@@ -83,8 +127,9 @@ export function Media({ item: i, className }: { item: Item; className?: string }
     return () => { on = false; made.forEach(u => URL.revokeObjectURL(u)) }
   }, [i.id, kept])
   const mine = urls.id === i.id, n = mine ? urls.pics.length : 0
-  if (mine && urls.video) return <video key={urls.video} src={urls.video} controls playsInline poster={urls.pics[0]} className={cn("size-full bg-black object-contain", className)} />
-  if (playing === i.id) return <Player item={i} />
+  if (mine && urls.video) return <Film key={urls.video} item={i} src={urls.video} poster={urls.pics[0]} auto={!!auto} onEnd={onEnd} className={className} />
+  if (kept && !mine) return <span className="block size-full bg-black" />
+  if (playing === i.id) return <Player item={i} onEnd={onEnd} onFail={onFail} />
   const mark = plays(i) ? (
     <button type="button" aria-label="Videoyu oynat" onClick={play} className="group/oynat absolute inset-0 grid place-items-center outline-none">
       <span className="grid size-16 place-items-center rounded-full bg-black/65 text-white shadow-lg transition-transform group-hover/oynat:scale-110 group-focus-visible/oynat:ring-3 group-focus-visible/oynat:ring-ring"><Play className="ml-1 size-7 fill-current" aria-hidden /></span>
@@ -106,72 +151,65 @@ export function Media({ item: i, className }: { item: Item; className?: string }
   )
 }
 
-const working = new Set<string>()
-export function VideoRow({ item: i }: { item: Item }) {
-  const { videos } = useArchive()
-  const [, redraw] = useState(0)
-  const kept = videos.has(i.id)
-  if (i.platform === "youtube" || i.platform === "web" || i.platform === "reddit" || (!kept && (i.gone || (i.kind ? i.kind !== "video" : i.platform === "x")))) return null
-  async function save() {
-    // İzin penceresi yalnızca doğrudan tıklamayla açılabilir.
-    if (i.platform === "x" && !(await browser.permissions.request({ origins: VIDEO_HOSTS }))) return void toast("İzin verilmediği için video alınamadı.")
-    working.add(i.id); redraw(n => n + 1)
+/* Uzun süren işler gönderi değişse de sürer; sonucu bildirim olarak görünür. */
+const busy = new Set<string>()
+async function long(i: Item, what: string, label: string, run: () => Promise<string>) {
+  const id = what + i.id
+  if (busy.has(id)) return
+  busy.add(id)
+  toast.loading(label, { id })
+  const text = await run().catch(() => "Bir sorun çıktı. Biraz sonra yeniden dene.")
+  busy.delete(id)
+  toast.dismiss(id)
+  toast(text)
+}
+// İzin penceresi yalnızca doğrudan tıklamayla açılabilir.
+async function saveVideo(i: Item) {
+  if (i.platform === "x" && !(await browser.permissions.request({ origins: VIDEO_HOSTS }))) return void toast("İzin verilmediği için video alınamadı.")
+  long(i, "video", "Video alınıyor…", async () => {
     const r = await browser.runtime.sendMessage({ type: "saveVideo", id: i.id }).catch(() => null)
-    working.delete(i.id)
     if (r?.ok) await load()
-    toast(r?.ok ? "Video arşivinde. Gönderi silinse de kalacak." : r?.error || "Video alınamadı.")
-    redraw(n => n + 1)
-  }
-  async function download() {
-    const b: Blob | undefined = await DB.get("video", i.id)
-    if (!b) return
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `${who(i)} ${title(i)}`.replace(/[^\p{L}\p{N} .-]+/gu, "").trim().slice(0, 60) + ".mp4" })
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000)
-  }
-  async function drop() { await DB.clear("video", i.id); const v = new Set(now().videos); v.delete(i.id); set({ videos: v }); toast("Saklanan video silindi. Gönderi arşivinde duruyor.") }
-  if (kept) return (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" size="sm" onClick={download}><Download />Videoyu bilgisayara indir</Button>
-      <Button variant="ghost" size="sm" onClick={drop}><Trash2 />Saklanan videoyu sil</Button>
-    </div>
-  )
-  const on = working.has(i.id)
-  return <Button variant="secondary" size="sm" className="self-start" disabled={on} onClick={save}>{on ? <LoaderCircle className="animate-spin" /> : <Video />}{on ? "Video alınıyor…" : "Videoyu sakla"}</Button>
+    return r?.ok ? "Video arşivinde. Gönderi silinse de kalacak." : r?.error || "Video alınamadı."
+  })
+}
+async function downloadVideo(i: Item) {
+  const b: Blob | undefined = await DB.get("video", i.id)
+  if (!b) return
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `${who(i)} ${title(i)}`.replace(/[^\p{L}\p{N} .-]+/gu, "").trim().slice(0, 60) + ".mp4" })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+async function dropVideo(i: Item) { await DB.clear("video", i.id); await browser.runtime.sendMessage({ type: "mediaChanged", kind: "video", id: i.id }); const v = new Set(now().videos); v.delete(i.id); set({ videos: v }); toast("Saklanan video silindi. Gönderi arşivinde duruyor.") }
+async function takeThread(i: Item) {
+  // X'in yeni sitesi veriyi api.x.com adresinden alır.
+  await browser.permissions.request({ origins: ["https://api.x.com/*"] }).catch(() => {})
+  long(i, "zincir", "Zincir okunuyor…", async () => {
+    const r = await browser.runtime.sendMessage({ type: "takeThread", id: i.id }).catch(() => null)
+    if (r?.n) await load()
+    return r?.n > 1 ? `Zincirin ${r.n} gönderisi arşivinde.` : r?.n ? "Bu gönderinin devamı yok." : r?.error || "Zincir alınamadı."
+  })
 }
 
-const reading = new Set<string>()
 const looksLong = (t: string) => /🧵|👇|⬇️|\b1\s?[/)]|\b(zincir|flood|thread)\b/i.test(t)
-/** X'te birbirinin devamı olan gönderiler. */
+/** X'te birbirinin devamı olan gönderiler: okunmuşsa kendisi, devamı var gibi duruyorsa düğmesi. */
 export function Thread({ item: i }: { item: Item }) {
-  const [, redraw] = useState(0)
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [i.id])
+  const n = i.thread?.length || 0
   if (i.platform !== "x") return null
-  async function take() {
-    // X'in yeni sitesi veriyi api.x.com adresinden alır.
-    await browser.permissions.request({ origins: ["https://api.x.com/*"] }).catch(() => {})
-    reading.add(i.id); redraw(n => n + 1)
-    const r = await browser.runtime.sendMessage({ type: "takeThread", id: i.id }).catch(() => null)
-    reading.delete(i.id)
-    if (r?.n) await load()
-    toast(r?.n > 1 ? `Zincirin ${r.n} gönderisi arşivinde.` : r?.n ? "Bu gönderinin devamı yok." : r?.error || "Zincir alınamadı.")
-    redraw(n => n + 1)
-  }
-  const on = reading.has(i.id), n = i.thread?.length || 0
   if (n > 1) return (
     <div>
       <button type="button" aria-expanded={open} className="text-sm font-medium underline underline-offset-4 hover:no-underline" onClick={() => setOpen(!open)}>{open ? "Zinciri kapat" : `Zincirin tamamını oku (${n} gönderi)`}</button>
       {open && <ol className="mt-2 grid max-h-96 gap-3 overflow-y-auto border-l-2 pl-3.5 text-sm">{i.thread!.map(t => <li key={t.id} className="whitespace-pre-line [overflow-wrap:anywhere]">{t.text || "Yalnızca resim ya da video"}</li>)}</ol>}
     </div>
   )
-  if (i.gone || i.thread) return null
-  return <Button variant={i.chain || looksLong(i.text) ? "secondary" : "ghost"} size="sm" className="self-start" disabled={on} onClick={take}>{on ? <LoaderCircle className="animate-spin" /> : <ListTree />}{on ? "Zincir okunuyor…" : i.chain ? "Zincirin tamamını al" : "Devamı varsa al"}</Button>
+  if (i.gone || i.thread || !(i.chain || looksLong(i.text))) return null
+  return <Button variant="secondary" size="sm" className="self-start" onClick={() => takeThread(i)}><ListTree />Zincirin tamamını al</Button>
 }
 
 const words = (i: Item, n: number) => i.text.replace(/https?:\/\/\S+|[#@][\p{L}\p{N}_.]+/gu, " ").split(/\s+/).filter(Boolean).slice(0, n).join(" ")
 /** Silinen gönderinin kopyasını başka yerlerde arar. Yalnızca tıklanınca, yeni sekmede açılır. */
-export function Elsewhere({ item: i, strong }: { item: Item; strong?: boolean }) {
+function places(i: Item) {
   const text = words(i, 12), web = i.platform === "x" ? i.url.replace("https://x.com", "https://twitter.com") : i.url
   const to: [string, string][] = [["İnternet arşivindeki eski kopyasına bak", "https://web.archive.org/web/*/" + web]]
   if (i.platform === "youtube" && text) to.push(["Aynı videoyu YouTube’da ara", "https://www.youtube.com/results?search_query=" + encodeURIComponent(text)])
@@ -179,10 +217,32 @@ export function Elsewhere({ item: i, strong }: { item: Item; strong?: boolean })
   if (text) to.push(["Google’da ara", "https://www.google.com/search?q=" + encodeURIComponent(i.platform === "youtube" ? `${text} ${i.author}` : text)], ["Google Görseller’de ara", "https://www.google.com/search?udm=2&q=" + encodeURIComponent(text)])
   if (i.author && (i.platform === "x" || i.platform === "instagram")) to.push([`@${i.author} hesabına git`, (i.platform === "x" ? "https://x.com/" : "https://www.instagram.com/") + i.author])
   if (i.author && i.platform === "reddit") to.push([`${i.author} topluluğuna git`, "https://www.reddit.com/" + i.author.replace(/^u\//, "user/")])
+  return to
+}
+const Links = ({ item }: { item: Item }) => <>{places(item).map(([label, url]) => <DropdownMenuItem key={label} onSelect={() => window.open(url, "_blank", "noreferrer")}>{label}</DropdownMenuItem>)}</>
+export const Elsewhere = ({ item }: { item: Item }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button size="sm" className="self-start"><Search />Başka yerde bul<ChevronDown /></Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="w-auto"><Links item={item} /></DropdownMenuContent>
+  </DropdownMenu>
+)
+
+/** Seyrek kullanılan her şey: videoyu saklama, zincir, başka yerde bulma, arşivden çıkarma. */
+export function MoreMenu({ item: i }: { item: Item }) {
+  const { videos } = useArchive(), kept = videos.has(i.id)
+  const canKeep = !kept && !i.gone && (i.platform === "x" || i.platform === "instagram") && (i.kind ? i.kind === "video" : i.platform === "instagram")
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button size="sm" variant={strong ? "default" : "outline"} className="self-start"><Search />Başka yerde bul<ChevronDown /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto">{to.map(([label, url]) => <DropdownMenuItem key={label} onSelect={() => window.open(url, "_blank", "noreferrer")}>{label}</DropdownMenuItem>)}</DropdownMenuContent>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="icon-lg" aria-label="Diğer işlemler" title="Diğer işlemler"><MoreHorizontal className="size-5" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-60">
+        {canKeep && <DropdownMenuItem onSelect={() => saveVideo(i)}><Video />Videoyu sakla</DropdownMenuItem>}
+        {kept && <DropdownMenuItem onSelect={() => downloadVideo(i)}><Download />Videoyu bilgisayara indir</DropdownMenuItem>}
+        {kept && <DropdownMenuItem onSelect={() => dropVideo(i)}><Trash2 />Saklanan videoyu sil</DropdownMenuItem>}
+        {i.platform === "x" && !i.gone && !i.thread && <DropdownMenuItem onSelect={() => takeThread(i)}><ListTree />Devamı varsa al</DropdownMenuItem>}
+        <DropdownMenuSub><DropdownMenuSubTrigger><Search />Başka yerde bul</DropdownMenuSubTrigger><DropdownMenuSubContent><Links item={i} /></DropdownMenuSubContent></DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => remove([i.id])}><ArchiveX />Arşivden çıkar</DropdownMenuItem>
+      </DropdownMenuContent>
     </DropdownMenu>
   )
 }

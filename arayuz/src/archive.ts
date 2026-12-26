@@ -11,6 +11,7 @@ export type Item = {
   thumb?: string; kind?: string; date?: number; likedAt?: number; order: number; lists: string[]
   detail?: string; hidden?: boolean; filled?: number; dated?: number; topic?: string; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
+  /** İzlendiği an */ seen?: number; /** Günün seçkisinde "kalsın" dendiği an */ kept?: number
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; noTags?: string[]; cols?: string[]
   // classify() ekler:
   cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
@@ -29,7 +30,7 @@ export type Source = { key: string; url(s: Settings): string; platform: Platform
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
 /** Süren ya da sırada bekleyen tarama */
 export type Live = { key: string; state: "run" | "hidden" | "limited" | "login" | "wait"; until?: number; found?: number; added?: number }
-export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
+export type Nav = { kind: "home" | "all" | "fav" | "notes" | "later" | "unsure" | "none" | "recipes" | "gone" | "twice" | "videos" | "stats" | "map" | "people" } | { kind: "cat" | "col" | "place" | "acc"; id: string }
 export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "mind"
 
 export type Layout = "akis" | "liste"
@@ -276,12 +277,24 @@ export function inNav(i: Item, n: Nav) {
     case "recipes": return !!recipeOf(i)
     case "gone": return !!i.gone
     case "twice": return twins(state.items).has(i.id)
+    case "videos": return plays(i) || state.videos.has(i.id)
     case "cat": return i.cat === n.id
     case "place": return path(state.where.get(i.id)).some(p => p.id === n.id)
     case "col": return !!i.cols?.includes(n.id)
     case "acc": return Cat.authorKey(i) === n.id
     default: return true
   }
+}
+/** Arşive indirilmeden, kendi sitesinden oynatılabilecek video. Reddit'in videoları ses ve görüntüyü ayrı verir, burada oynamaz. */
+export const plays = (i: Item) => !i.gone && (i.platform === "youtube" || (i.kind === "video" && (i.platform === "x" || i.platform === "instagram")))
+/* Yarım kalan videoların kaçıncı saniyede kaldığı. En son 300 video hatırlanır. */
+const stops = new Map<string, number>((() => { try { return JSON.parse(localStorage.stops || "[]") } catch { return [] } })())
+export const stoppedAt = (id: string) => stops.get(id) || 0
+export function keepStop(id: string, sec: number, whole: number) {
+  stops.delete(id)
+  if (sec > 10 && sec < whole * 0.9) stops.set(id, Math.floor(sec))
+  while (stops.size > 300) stops.delete(stops.keys().next().value!)
+  localStorage.stops = JSON.stringify([...stops])
 }
 /** Aynı platformda, aynı yazıyla birden çok kez paylaşılmış gönderiler. */
 let twinOf: { items: Item[]; ids: Set<string> } | null = null
@@ -307,6 +320,7 @@ export function navName(n: Nav) {
     case "recipes": return "Tarifler"
     case "gone": return "Silinen ya da gizlenen"
     case "twice": return "Tekrarlar"
+    case "videos": return "Videolar"
     case "stats": return "İstatistikler"
     case "map": return "Harita"
     case "people": return "Hesaplar"
@@ -623,10 +637,47 @@ export function memories(items: Item[], pics: Set<string>, today = new Date()): 
   if (found.length) return found
   return good.length ? [{ item: good[Math.floor(Math.random() * good.length)], label: "Arşivinden" }] : []
 }
-export function surprise() {
-  const list = state.items.filter(i => hasPic(i, state.pics))
-  const i = list[Math.floor(Math.random() * list.length)]
-  return i ? { item: i, label: "Arşivinden rastgele" } : null
+/* Günün seçkisi: her gün, en az altı aylık on gönderi. Gün içinde aynı onu kalır; "kalsın" denen bir daha sorulmaz. */
+export type Daily = { day: string; ids: string[]; labels: Record<string, string>; done: { id: string; what: "keep" | "fav" | "out" }[] }
+const stamp = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+export function daily(size = 10): Daily {
+  const day = stamp()
+  try { const was: Daily = JSON.parse(localStorage.daily); if (was.day === day) return was } catch { /* ilk gün */ }
+  let seed = 7
+  for (const c of day) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619)
+  const roll = (id: string) => { let h = seed; for (let k = 0; k < id.length; k++) h = Math.imul(h ^ id.charCodeAt(k), 16777619); h ^= h >>> 15; return Math.imul(h, 2246822519) >>> 0 }
+  const old = Date.now() - 180 * 864e5
+  const pool = state.items.filter(i => !i.kept && !i.fav && !i.note && !i.cols?.length && !bare(i) && (i.likedAt || i.date || Infinity) < old && (hasPic(i, state.pics) || i.text.length > 12))
+  const out: Item[] = [], labels: Daily["labels"] = {}, n = new Map<string, number>()
+  // Önce yıllar önce bugünlerden en çok üçü, sonra karışık; aynı siteden ve kategoriden yığılmasın.
+  for (const m of memories(pool, state.pics)) if (out.length < 3 && m.label !== "Arşivinden") { out.push(m.item); labels[m.item.id] = m.label }
+  const list = pool.map(i => [roll(i.id), i] as const).sort((a, b) => a[0] - b[0]).map(x => x[1])
+  for (const loose of [false, true]) for (const i of list) {
+    if (out.length >= size) break
+    if (out.includes(i)) continue
+    const c = "c" + (i.cat || ""), p = "p" + i.platform
+    if (!loose && ((n.get(c) || 0) >= 2 || (n.get(p) || 0) >= 5)) continue
+    n.set(c, (n.get(c) || 0) + 1); n.set(p, (n.get(p) || 0) + 1)
+    out.push(i)
+  }
+  const d: Daily = { day, ids: out.map(i => i.id), labels, done: [] }
+  if (out.length) localStorage.daily = JSON.stringify(d)
+  return d
+}
+export async function judge(d: Daily, i: Item, what: Daily["done"][number]["what"]) {
+  if (what === "out") { await DB.patch([i.id], { hidden: true }); set({ items: state.items.filter(x => x.id !== i.id) }) }
+  else await patch([i.id], { kept: Date.now(), ...(what === "fav" && { fav: true }) })
+  const next = { ...d, done: [...d.done, { id: i.id, what }] }
+  localStorage.daily = JSON.stringify(next)
+  return next
+}
+export async function unjudge(d: Daily) {
+  const last = d.done[d.done.length - 1]
+  if (last.what === "out") { await DB.patch([last.id], { hidden: false }); await load() }
+  else await patch([last.id], { kept: undefined, ...(last.what === "fav" && { fav: false }) })
+  const next = { ...d, done: d.done.slice(0, -1) }
+  localStorage.daily = JSON.stringify(next)
+  return next
 }
 
 /* ---------- Dosya ve yedek ---------- */

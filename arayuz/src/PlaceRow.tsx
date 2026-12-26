@@ -8,23 +8,28 @@ import { focusPlace } from "./MapView"
 import { addressOf, label, type Place } from "./places"
 import { go } from "./shared"
 
-/** Gönderinin haritadaki yeri: göster, düzelt, kaldır. */
-export function PlaceRow({ item: i }: { item: Item }) {
+/** Gönderinin haritadaki yeri: göster, düzelt, kaldır. add: yeri yoksa görünen "Yer ekle" düğmesi. */
+export function PlaceRow({ item: i, add = false }: { item: Item; add?: boolean }) {
   const { where, atlas } = useArchive()
   const [editing, setEditing] = useState(false)
-  useEffect(() => { if (!atlas) locate() }, [])
+  useEffect(() => { if (!atlas && !add) locate() }, [])
   if (!atlas) return null
   const p = where.get(i.id)
+  if (add) return p ? null : <>
+    <Button variant="outline" size="xs" className="h-7" aria-label="Yer ekle" onClick={() => setEditing(true)}><MapPin />Yer</Button>
+    {editing && <PlaceDialog onClose={() => setEditing(false)} onPick={id => { setEditing(false); setPlace(i, id) }} />}
+  </>
+  if (!p) return null
   return (
     <div data-place>
       <p className="mb-1.5 text-[13px] font-semibold text-muted-foreground">Yer</p>
-      {p ? (
+      {(
         <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="secondary" size="xs" className="h-auto min-h-7 max-w-full shrink py-1 text-left text-[13px] whitespace-normal" title="Haritada göster" onClick={() => { focusPlace(p); go({ kind: "map" }) }}><MapPin />{label(p)}</Button>
           <Button variant="ghost" size="icon-xs" className="size-7" aria-label="Yeri değiştir" title="Yeri değiştir" onClick={() => setEditing(true)}><Pencil /></Button>
           <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addressOf(i) || label(p))} target="_blank" rel="noreferrer" className="text-[13px] font-medium underline underline-offset-4 hover:no-underline">Google Haritalar’da ara</a>
         </div>
-      ) : <Button variant="outline" size="xs" className="h-7" onClick={() => setEditing(true)}><MapPin />Yer ekle</Button>}
+      )}
       {editing && <PlaceDialog now={p} onClose={() => setEditing(false)} onPick={id => { setEditing(false); setPlace(i, id) }} />}
     </div>
   )

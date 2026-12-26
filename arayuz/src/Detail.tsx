@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ChefHat, Clock, CloudOff, ExternalLink, Folder, FolderPlus, Heart, Trash2, X } from "lucide-react"
+import { ChefHat, Clock, CloudOff, ExternalLink, Folder, FolderPlus, Heart, NotebookPen, Tag, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { AT, body, colName, day, hasPic, lacksPic, patch, PLATFORMS, remove, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item, tagsOf, dropTag } from "./archive"
+import { AT, body, colName, day, hasPic, lacksPic, patch, plays, PLATFORMS, set, setCat, similar, title, toggleIn, useArchive, who, whyText, type Item, tagsOf, dropTag } from "./archive"
 import { CollectionMenu } from "./menus"
 import { PlaceRow } from "./PlaceRow"
-import { Elsewhere, Media, plays, Thread, VideoRow } from "./Media"
+import { Elsewhere, Media, MoreMenu, Thread } from "./Media"
 import { FromX } from "./FromX"
 import { Pic } from "./Pic"
 import { recipeOf } from "./recipe"
@@ -41,6 +41,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   const [tag, setTag] = useState("")
   const [about, setAbout] = useState(false)
   const [cook, setCook] = useState(false)
+  const [adding, setAdding] = useState<"" | "tag" | "note">("")
   const pending = useRef<{ id: string; note: string } | null>(null)
   const flush = () => {
     if (!pending.current) return
@@ -48,7 +49,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
     pending.current = null
     patch([id], { note: note.trim() })
   }
-  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); setAbout(false); return flush }, [i.id])
+  useEffect(() => { setFull(false); setNote(i.note || ""); setTag(""); setCook(false); setAbout(false); setAdding(""); return flush }, [i.id])
   useEffect(() => { const t = setTimeout(flush, 600); return () => clearTimeout(t) }, [note])
   const [near, setNear] = useState<Item[]>([])
   useEffect(() => { let on = true; setNear([]); similar(i, 6).then(l => { if (on) setNear(l) }); return () => { on = false } }, [i.id, s.items.length])
@@ -60,7 +61,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
   if (!pic && lacksPic(i)) fromX.current = i.id
   const live = fromX.current === i.id && !i.gone
   const media = !live && (pic || plays(i))
-  const recipe = recipeOf(i)
+  const recipe = recipeOf(i), tags = tagsOf(i), cols = (i.cols || []).filter(c => s.settings.collections.some(x => x.id === c))
   const addTag = (e: React.FormEvent) => {
     e.preventDefault()
     const t = tag.replace(/^#/, "").trim().replace(/\s+/g, "-")
@@ -80,49 +81,56 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
         <p className="mt-1 text-sm text-muted-foreground">{[who(i), i.likedAt ? `${day(i.likedAt)} beğenildi` : i.platform === "web" && !i.date ? "" : day(i.date)].filter(Boolean).join(", ")}</p>
       </div>
       {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. {GONE[i.goneWhy || ""]}{(i.text || pic) && <> Yazısı{s.videos.has(i.id) ? ", resmi ve videosu" : pic && " ve resmi"} arşivinde duruyor.</>}</span></p>}
-      <div className="flex flex-wrap gap-2 empty:hidden"><VideoRow item={i} />{!i.thread?.length && <Thread item={i} />}<Elsewhere item={i} strong={!!i.gone} /></div>
+      {!!i.gone && <Elsewhere item={i} />}
       {i.picText && <details className="text-sm"><summary className="cursor-pointer font-medium underline underline-offset-4 hover:no-underline">Resimdeki yazı</summary><p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-line select-text [overflow-wrap:anywhere]">{i.picText}</p></details>}
-      {!!i.thread?.length && <Thread item={i} />}
+      <Thread item={i} />
       {recipe && <Button size="lg" onClick={() => setCook(true)}><ChefHat />Tarif olarak aç</Button>}
       {recipe && cook && <RecipeDialog item={i} recipe={recipe} onClose={() => setCook(false)} />}
       <div className="flex gap-2">
         <Button asChild size="lg" className="flex-1 bg-foreground text-background hover:bg-foreground/85"><a href={i.url} target="_blank" rel="noreferrer"><ExternalLink />{AT[i.platform]} aç</a></Button>
         <Button variant="outline" size="icon-lg" aria-label="Favori" aria-pressed={!!i.fav} title="Favori" onClick={() => patch([i.id], { fav: !i.fav })}><Heart className={cn("size-5", i.fav && "fill-current")} /></Button>
         <Button variant="outline" size="icon-lg" aria-label="Sonra bak" aria-pressed={!!i.later} title="Sonra bak" className={cn(i.later && "bg-foreground text-background hover:bg-foreground/85 hover:text-background")} onClick={() => patch([i.id], { later: !i.later })}><Clock className="size-5" /></Button>
+        <MoreMenu item={i} />
       </div>
       <div>
         <CatSelect item={i} />
         <p className="mt-1.5 text-[13px] text-muted-foreground">{whyText(i)}</p>
       </div>
       <PlaceRow item={i} />
-      <div>
+      {cols.length > 0 && <div>
         <Label>Koleksiyonlar</Label>
-        <div className="flex flex-wrap gap-1.5">
-          {(i.cols || []).filter(c => s.settings.collections.some(x => x.id === c)).map(c => (
-            <span key={c} className="flex items-center gap-1.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium"><Folder className="size-3.5" aria-hidden />{colName(c)}
-              <Button variant="ghost" size="icon-xs" className="size-5" aria-label={colName(c) + " koleksiyonundan çıkar"} onClick={() => toggleIn([i], "cols", c, false)}><X /></Button></span>
-          ))}
-          <CollectionMenu items={[i]}><Button variant="outline" size="xs" className="h-7"><FolderPlus />Koleksiyona ekle</Button></CollectionMenu>
-        </div>
-      </div>
-      <div>
+        <div className="flex flex-wrap gap-1.5">{cols.map(c => (
+          <span key={c} className="flex items-center gap-1.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium"><Folder className="size-3.5" aria-hidden />{colName(c)}
+            <Button variant="ghost" size="icon-xs" className="size-5" aria-label={colName(c) + " koleksiyonundan çıkar"} onClick={() => toggleIn([i], "cols", c, false)}><X /></Button></span>
+        ))}</div>
+      </div>}
+      {(tags.length > 0 || adding === "tag") && <div>
         <Label>Etiketler</Label>
         <div className="flex flex-wrap gap-1.5">
-          {tagsOf(i).map(t => (
+          {tags.map(t => (
             <span key={t} className="flex items-center gap-0.5 rounded-md bg-secondary py-1 pr-1 pl-2.5 text-[13px] font-medium">
               <button type="button" className="hover:underline" title="Bu etiketi göster" onClick={() => (i.tags?.includes(t) || !i.cat ? set({ q: "#" + t, nav: { kind: "all" }, tag: "" }) : set({ nav: { kind: "cat", id: i.cat }, tag: t, open: null }))}>{t}</button>
               <Button variant="ghost" size="icon-xs" className="size-5" aria-label={t + " etiketini sil"} onClick={() => dropTag(i, t)}><X /></Button>
             </span>
           ))}
-          <form onSubmit={addTag} className="min-w-28 flex-1">
-            <Input value={tag} onChange={e => setTag(e.target.value)} list="tags" aria-label="Etiket ekle" placeholder="Etiket yaz, Enter’a bas" className="h-7 px-2.5 text-[13px] md:text-[13px]" />
+          {adding === "tag" && <form onSubmit={addTag} className="min-w-28 flex-1">
+            <Input autoFocus value={tag} onChange={e => setTag(e.target.value)} onBlur={() => !tag && setAdding("")} list="tags" aria-label="Etiket adı" placeholder="Etiket yaz, Enter’a bas" className="h-7 px-2.5 text-[13px] md:text-[13px]" />
             <datalist id="tags">{allTags.map(t => <option key={t} value={t} />)}</datalist>
-          </form>
+          </form>}
+        </div>
+      </div>}
+      {(note || adding === "note") && <label className="block"><Label>Notum</Label>
+        <Textarea autoFocus={adding === "note"} value={note} rows={2} placeholder="Neden sakladın?" onChange={e => { setAdding("note"); setNote(e.target.value); pending.current = { id: i.id, note: e.target.value } }} className="min-h-16 resize-none text-sm" />
+      </label>}
+      <div>
+        <Label>Ekle</Label>
+        <div role="group" aria-label="Ekle" className="flex flex-wrap gap-1.5">
+          <CollectionMenu items={[i]}><Button variant="outline" size="xs" className="h-7" aria-label="Koleksiyona ekle"><FolderPlus />Koleksiyon</Button></CollectionMenu>
+          {adding !== "tag" && <Button variant="outline" size="xs" className="h-7" aria-label="Etiket ekle" onClick={() => setAdding("tag")}><Tag />Etiket</Button>}
+          {!note && adding !== "note" && <Button variant="outline" size="xs" className="h-7" aria-label="Not ekle" onClick={() => setAdding("note")}><NotebookPen />Not</Button>}
+          <PlaceRow item={i} add />
         </div>
       </div>
-      <label className="block"><Label>Notum</Label>
-        <Textarea value={note} rows={2} placeholder="Neden sakladın?" onChange={e => { setNote(e.target.value); pending.current = { id: i.id, note: e.target.value } }} className="min-h-16 resize-none text-sm" />
-      </label>
       {near.length > 0 && (
         <div>
           <Label>Benzer gönderiler</Label>
@@ -131,7 +139,6 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
           </div>
         </div>
       )}
-      <Button variant="ghost" size="sm" className="-ml-2.5 self-start text-muted-foreground" onClick={() => remove([i.id])}><Trash2 />Arşivden çıkar</Button>
     </div>
   )
   if (!wide) return info
