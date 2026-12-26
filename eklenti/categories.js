@@ -226,6 +226,7 @@ const Cat = (() => {
     const maybe = l.p >= 0.4 || !g.cat ? (l.p >= MAYBE || g.cat ? l.cat : null) : g.cat;
     return { cat: null, why: "", words: maybe ? words(maybe) : [], maybe };
   }
+  const wordy = i => ((i.text || "").replace(/https?:\/\/\S+/g, "").match(/\p{L}/gu) || []).length;
   const authorKey = i => i.author ? i.platform + ":" + i.author.toLowerCase() : "";
 
   // Her gönderiye kategorisini (cat) ve nedenini (why) yazar. Öncelik: elle seçilen > hesap kuralı >
@@ -258,6 +259,8 @@ const Cat = (() => {
       if (n >= 2 && n >= 0.6 * [...m.values()].reduce((a, b) => a + b, 0)) usual.set(k, cat);
     }
     for (const i of out) if (!learned && !i.cat && !i.manualCat && usual.has(authorKey(i))) { i.cat = usual.get(authorKey(i)); i.why = "benzer"; i.maybe = null; }
+    // Yazı bir şey söylemiyorsa ya da kararsızsa resimde görülene bakılır (gorme.js).
+    for (const i of out) if (!i.cat && !i.manualCat && known.has(i.eyesCat) && (!i.maybe || i.maybe === i.eyesCat || wordy(i) < 25)) { i.cat = i.eyesCat; i.why = "resim"; i.maybe = null; }
     return out;
   }
   const nowId = id => OLD_CATS[id]?.[0] || id;
@@ -275,11 +278,11 @@ const Cat = (() => {
     if (!i.cat) return i.tags || [];
     const c = settings.categories.find(c => c.id === i.cat);
     if (!c?.tags?.length) return i.tags || [];
-    const sig = i.cat + "|" + sigOf(i), old = tagCache.get(i.id);
+    const sig = i.cat + "|" + sigOf(i) + (i.eyes?.length ? "|" + i.eyes : ""), old = tagCache.get(i.id);
     let auto = old?.sig === sig ? old.auto : null;
     if (!auto) {
       if (!tagRules.has(c.id)) tagRules.set(c.id, { ...compile(c.tags.map(t => ({ id: t.name, keywords: t.words }))), accounts: new Map() });
-      const hits = match(tagRules.get(c.id), i), size = t => [...hits.get(t).values()].reduce((a, b) => a + b, 0);
+      const hits = match(tagRules.get(c.id), i.eyes?.length ? { ...i, text: `${i.text || ""} ${i.eyes.join(" ")}` } : i), size = t => [...hits.get(t).values()].reduce((a, b) => a + b, 0);
       auto = [...hits.keys()].sort((a, b) => size(b) - size(a)).slice(0, 3);
       tagCache.set(i.id, { sig, auto });
     }

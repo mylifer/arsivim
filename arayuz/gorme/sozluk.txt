@@ -1,0 +1,183 @@
+kedi|hayvan|cat|kitten
+köpek|hayvan|dog|puppy
+kuş|hayvan|bird|parrot
+at|hayvan|horse
+inek|hayvan|cow
+koyun|hayvan|sheep|goat
+ayı|hayvan|bear
+fil|hayvan|elephant
+zebra|hayvan|zebra
+zürafa|hayvan|giraffe
+aslan|hayvan|lion|tiger
+balık|hayvan|fish|aquarium
+böcek|hayvan|insect|spider
+tavşan|hayvan|rabbit
+maymun|hayvan|monkey
+çiçek|doga|flowers|bouquet of flowers
+bitki|doga|potted plant|houseplant
+dağ|doga|mountain landscape
+deniz|doga|sea|beach
+göl|doga|lake|river
+kar|doga|snowy landscape
+gün batımı|doga|sunset sky
+gökyüzü|doga|clouds in the sky
+uzay|bilim|outer space|galaxy|planet
+yemek|yemek|plate of food|meal|cooked dish in a pan
+pizza|yemek|pizza
+hamburger|yemek|hamburger|sandwich
+tatlı|yemek|dessert|cake
+kahvaltı|yemek|breakfast
+kahve|yemek|cup of coffee
+içki|yemek|glass of wine|cocktail|beer
+meyve|yemek|fruit
+sebze|yemek|vegetables
+ekmek|yemek|bread|pastry
+araba|tasit|car
+motosiklet|tasit|motorcycle
+bisiklet|tasit|bicycle
+otobüs|tasit|bus
+kamyon|tasit|truck
+tren|tasit|train
+uçak|tasit|airplane
+tekne|tasit|boat|ship
+bina|mimari|apartment building|modern building
+ev|mimari|house exterior
+gökdelen|mimari|skyscraper|city skyline
+cami|mimari|mosque
+kilise|mimari|church|cathedral
+kale|mimari|castle
+köprü||bridge
+sokak||city street|street scene
+oda|ev|living room interior|bedroom interior
+mutfak|ev|kitchen interior
+banyo|ev|bathroom interior
+koltuk|ev|sofa
+sandalye||chair
+masa||desk workspace
+futbol|spor|football match|soccer player
+basketbol|spor|basketball game
+tenis|spor|tennis player
+kayak|spor|skiing|snowboarding
+sörf|spor|surfing
+kaykay|spor|skateboarding
+yüzme||swimming pool
+bebek||baby
+çocuk||children playing
+düğün||wedding|bride
+kalabalık||crowd of people
+konser|muzik|concert stage
+kitap|kitap|stack of books|bookshelf|reading a book|book cover
+bilgisayar|yazilim|laptop computer|computer screen
+telefon||smartphone
+saat||clock|wristwatch
+ayakkabı|moda|shoes|sneakers
+kıyafet||clothing outfit|fashion model
+takı|moda|jewelry
+çanta|moda|handbag
+heykel|sanat|statue|sculpture
+tablo|sanat|oil painting
+çizim|sanat|drawing|illustration
+karikatür|mizah|cartoon comic
+anime||anime character
+oyun ekranı|oyun|video game screenshot
+film sahnesi||movie still
+afiş||movie poster|event poster
+logo||company logo
+harita||map
+grafik||chart|infographic
+ekran görüntüsü||screenshot of a chat|screenshot of a social media post|screenshot of a phone|screenshot of a tweet
+yazı||text on a plain background|a quote|page of text
+belge||document page|handwritten letter
+gazete||newspaper page
+siyah beyaz fotoğraf||black and white photograph
+eski fotoğraf||vintage old photograph
+portre||portrait of a man|portrait of a woman
+selfie||selfie
+dövme||tattoo
+oyuncak||toy|teddy bear
+robot|yazilim|robot
+silah||gun|weapon
+asker||soldiers
+polis||police officers
+bayrak||flag
+eylem||protest march
+yangın||fire|explosion
+para||money banknotes
+espri görseli|mizah|meme with text|funny meme
+haber||news article screenshot|news broadcast on tv
+kaplumbağa|hayvan|turtle
+yılan|hayvan|snake|lizard
+kelebek|hayvan|butterfly
+penguen|hayvan|penguin
+tavuk|hayvan|chicken|rooster
+çöl|doga|desert
+şelale|doga|waterfall
+orman|doga|forest
+yağmur||rain on street|umbrella in the rain
+şimşek|doga|lightning storm
+gökkuşağı|doga|rainbow
+ay|doga|full moon
+balon||hot air balloons
+sushi|yemek|sushi
+makarna|yemek|pasta|noodles
+çorba|yemek|bowl of soup
+salata|yemek|salad
+çay|yemek|glass of tea|teapot
+dondurma|yemek|ice cream
+çikolata|yemek|chocolate
+peynir|yemek|cheese
+ızgara et|yemek|grilled meat|steak
+metro||subway station
+havalimanı||airport
+kamp||camping tent
+yürüyüş||hiking trail
+harabe|mimari|ancient ruins
+müze||museum gallery
+restoran||restaurant interior
+kafe||cafe interior
+market||supermarket shelves
+stadyum|spor|stadium
+voleybol|spor|volleyball
+boks|spor|boxing match
+yoga|spor|yoga|gym workout
+satranç|oyun|chess board
+dans||dancing
+bahçe||garden
+balkon||balcony with plants
+merdiven||staircase
+kapı||old door
+pencere||window
+mobilya|ev|wooden furniture
+lamba||lamp
+halı||carpet
+seramik|sanat|ceramic pottery
+örgü||knitting|crochet
+grafiti|sanat|street art mural|graffiti
+minyatür|sanat|ottoman miniature painting
+hat|sanat|arabic calligraphy
+plak|muzik|vinyl record
+piyano|muzik|piano
+gitar|muzik|guitar
+kamera||camera
+kulaklık||headphones
+televizyon||television
+oyun konsolu|oyun|video game console|game controller
+uzay gemisi|bilim|rocket launch|spacecraft
+bilim deneyi|bilim|laboratory|microscope
+iskelet|bilim|skeleton|dinosaur fossil
+doktor||doctor|hospital
+yazılım kodu|yazilim|source code on screen
+politikacı||politician giving a speech
+mezar||cemetery
+bayram||christmas tree|fireworks
+makyaj|moda|makeup
+saç modeli||hairstyle
+gözlük||glasses
+elbise|moda|dress
+ambalaj||product packaging
+kapak||magazine cover
+yazı tipi||typography poster
+ağaç||tree
+kebap|yemek|kebab on a plate
+albüm kapağı|muzik|album cover
+müzik aleti|muzik|musical instrument

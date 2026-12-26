@@ -20,7 +20,7 @@ export async function phoneCopy(which: "all" | "dear", tell: (done: number, all:
   const [css, js, body] = await Promise.all([get("telefon.css"), get("telefon.js"), get("govde.html")])
   const cut = (t: string | undefined, n: number) => (t && t.length > n ? t.slice(0, n) + "…" : t || undefined)
   const rows = items.map(i => ({
-    p: i.platform, u: i.url, t: cut(i.text, 3000), x: cut([i.thread?.slice(1).map(t => t.text).join("\n"), i.links?.map(l => linkText(l)).join("\n"), i.picText, i.desc].filter(Boolean).join("\n"), 1500), a: who(i) === PLATFORMS[i.platform] ? undefined : who(i),
+    p: i.platform, u: i.url, t: cut(i.text, 3000), x: cut([i.thread?.slice(1).map(t => t.text).join("\n"), i.links?.map(l => linkText(l)).join("\n"), i.picText, i.eyes?.join(", "), i.desc].filter(Boolean).join("\n"), 1500), a: who(i) === PLATFORMS[i.platform] ? undefined : who(i),
     c: i.cat || undefined, d: i.date || undefined, f: i.fav ? 1 : undefined, l: i.later ? 1 : undefined, v: i.kind === "video" || i.platform === "youtube" ? 1 : undefined, g: i.gone ? 1 : undefined,
     note: i.note || undefined, tags: i.tags?.length ? i.tags : undefined, cols: i.cols?.length ? i.cols : undefined, i: i.platform === "x" || i.platform === "youtube" || i.platform === "reddit" ? i.thumb || undefined : undefined,
   }))

@@ -2,7 +2,7 @@
 /* Anlamına göre arama. Bu dosya arka planda ayrı bir işçi (Worker) olarak çalışır, onu mind.js açar ve kapatır.
    Küçük bir dil modeli her gönderinin yazısını 384 sayıya çevirir; anlamı yakın yazıların sayıları da yakın çıkar.
    Model Hugging Face'ten bir kez indirilir. Bütün hesap bu bilgisayarda yapılır, hiçbir yazı dışarı gönderilmez. */
-importScripts("db.js");
+importScripts("db.js", "model.js");
 const AT = "https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/2c4055b12046f11709e9df2c122e59ffbdc2f900/";
 const FILES = [
   { key: "anlam:model", path: "onnx/model_quantized.onnx", size: 118308126, sum: "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc" },
@@ -14,32 +14,6 @@ const tell = state => postMessage({ type: "state", state });
 
 /* ---------- Model ---------- */
 let model = null, on = false;
-async function download() {
-  const total = FILES.reduce((n, f) => n + f.size, 0);
-  let before = 0;
-  for (const f of FILES) {
-    if (!(await DB.get("meta", f.key))) {
-      const r = await fetch(AT + f.path, { credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const all = new Uint8Array(f.size), from = r.body.getReader();
-      let n = 0, told = 0;
-      for (;;) {
-        const { done, value } = await from.read();
-        if (done) break;
-        if (!on) { from.cancel(); return false; }
-        if (n + value.length > f.size) throw new Error("dosya beklenenden büyük");
-        all.set(value, n); n += value.length;
-        if (Date.now() - told > 500) { told = Date.now(); tell({ phase: "down", part: (before + n) / total }); }
-      }
-      // Yarım ya da değişmiş dosya kullanılmaz.
-      const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", all))].map(b => b.toString(16).padStart(2, "0")).join("");
-      if (sum !== f.sum) throw new Error("dosya eksik ya da bozuk indi");
-      await DB.put("meta", f.key, new Blob([all]));
-    }
-    before += f.size;
-  }
-  return true;
-}
 async function open() {
   const [net, words] = await Promise.all(FILES.map(f => DB.get("meta", f.key)));
   if (!net || !words) throw new Error("model yok");
@@ -99,7 +73,9 @@ function add(p) {
   });
   read.mean = null;
 }
-const said = i => [i.platform === "reddit" ? (i.author || "").slice(2) : "", i.text, i.links?.map(l => l.t).filter(Boolean).join(". "), i.note, (i.desc || "").slice(0, 200), (i.picText || "").slice(0, 200)]
+const said = i => [i.platform === "reddit" ? (i.author || "").slice(2) : "", i.text, i.links?.map(l => l.t).filter(Boolean).join(". "), i.note, (i.desc || "").slice(0, 200), (i.picText || "").slice(0, 200),
+  // Yazısı olmayan gönderinin resminde görülenler
+  (i.text || "").length < 40 ? i.eyes?.join(", ") : ""]
   .filter(Boolean).join(". ").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400).toWellFormed();
 let busy = false, again = false;
 async function index() {
@@ -113,7 +89,7 @@ async function index() {
       const left = todo.filter(i => read.sigs[read.at.get(i.id)] !== i.t.length), total = todo.length;
       if (!left.length) { tell({ phase: "", left: 0, total }); continue; }
       tell({ phase: "down", part: 0, left: left.length, total });
-      if (!(await download())) break;
+      if (!(await downloadModel(AT, FILES, () => on, part => tell({ phase: "down", part })))) break;
       let done = 0, spent = 0, told = 0;
       for (let n = 0; n < left.length && on; n += BLOCK) {
         // Boyu yakın yazılar birlikte okunur, böylece boşa hesap yapılmaz.
@@ -136,7 +112,7 @@ async function index() {
     postMessage({ type: "done" });
   } catch (e) {
     console.error(e);
-    postMessage({ type: "done", error: /quota/i.test(e.name + e.message) ? "yer" : /HTTP|network|fetch/i.test(e.message) ? "ag" : String(e.message || e) });
+    postMessage({ type: "done", error: whyFailed(e) });
   }
   busy = false;
   if (!on) tell({ phase: "" });

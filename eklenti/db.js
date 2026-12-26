@@ -27,7 +27,7 @@ const DB = (() => {
       it.text = inc.text;
       if (inc.rich) it.rich = true;
     }
-    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail", "desc", "media", "video", "chain", "thread", "picText", "picRead", "filled", "pic", "geo", "looked", "dated", "topic", "links"]) if (!it[k] && inc[k]) it[k] = inc[k];
+    for (const k of ["author", "authorName", "date", "thumb", "kind", "likedAt", "detail", "desc", "media", "video", "chain", "thread", "picText", "picRead", "filled", "pic", "geo", "looked", "dated", "topic", "links", "eyes", "eyesAt", "eyesCat"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["fav", "later", "note", "place", "seen", "kept"]) if (!it[k] && inc[k]) it[k] = inc[k];
     for (const k of ["lists", "tags", "cols"]) if (inc[k]) it[k] = [...new Set([...(it[k] || []), ...inc[k]])];
     return it;
@@ -59,12 +59,14 @@ const DB = (() => {
     return out;
   }
 
-  async function patch(ids, change) {
+  const patch = (ids, change) => patchMany(ids.map(id => [id, change]));
+  /* list: [kimlik, değişiklik]. Hepsi tek işlemde yazılır. */
+  async function patchMany(list) {
     stale();
     const tx = (await open()).transaction("items", "readwrite");
     const finished = done(tx);
     const st = tx.objectStore("items");
-    for (const id of ids) {
+    for (const [id, change] of list) {
       const it = await wrap(st.get(id));
       if (it) st.put({ ...it, ...change });
     }
@@ -123,5 +125,5 @@ const DB = (() => {
     const [keys, vals] = await Promise.all([wrap(st.getAllKeys(range)), wrap(st.getAll(range))]);
     return Object.fromEntries(keys.map((k, i) => [k.slice(5), vals[i]]));
   }
-  return { upsert, patch, get, put, putMany, putItems, clear, all, keys, scans, merge, glance, forget };
+  return { upsert, patch, patchMany, get, put, putMany, putItems, clear, all, keys, scans, merge, glance, forget };
 })();

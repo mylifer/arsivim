@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnLinks, linksText, turnMind, turnShow, useArchive } from "./archive"
+import { autoDays, datesText, day, dropMind, fillText, loadSaved, mindText, num, saveSettings, set, turnDates, turnFill, turnLinks, linksText, turnMind, turnEyes, eyesText, turnShow, useArchive } from "./archive"
 import { go } from "./shared"
 
 const WATCH_HOSTS = ["https://publish.twitter.com/*", "https://publish.x.com/*", "https://pbs.twimg.com/*", "https://i.ytimg.com/*"]
@@ -17,7 +17,7 @@ export function SettingsDialog() {
   )
 }
 function Body() {
-  const { settings: s, saved, items, videos, fill, dates, links, mind } = useArchive()
+  const { settings: s, saved, items, videos, fill, dates, links, mind, eyes } = useArchive()
   const [big, setBig] = useState({ n: 0, gb: 0 })
   const measure = async () => setBig({ n: (await DB.keys("big")).length, gb: ((await navigator.storage.estimate()).usage || 0) / 1e9 })
   useEffect(() => { measure(); const t = setInterval(measure, 5000); return () => clearInterval(t) }, [])
@@ -59,6 +59,7 @@ function Body() {
     await saveSettings({ favVideo: on })
     if (on) browser.runtime.sendMessage({ type: "keepMedia" })
   }
+  const looked = items.filter(i => i.eyesAt).length
   const seen = items.filter(i => i.picRead).length, found = items.filter(i => i.picText).length
   async function turnRead(on: boolean) {
     // X resimleri siteden okunur; izin verilmezse yalnızca arşivde saklananlar okunur.
@@ -137,6 +138,10 @@ function Body() {
         <Line id="readPics" title="Resimlerdeki yazıları oku" text="Afişlerin, tariflerin, ekran görüntülerinin içinde yazanları da aramada bulursun. Bilgisayarında okunur, hiçbir yere gönderilmez. Süslü ya da çok küçük yazıları kaçırabilir."
           control={<Switch id="readPics" checked={!!s.readPics} onCheckedChange={turnRead} />}>
           {s.readPics && <p id="readState" className="mt-2 text-sm font-medium">{num(seen)} gönderinin resmine bakıldı, {num(found)} tanesinde yazı bulundu.</p>}
+        </Line>
+        <Line id="eyesOn" title="Resimlerde ne olduğunu tanı" text="Kedi, deniz, pizza, ekran görüntüsü gibi yaygın şeyleri tanır: “kedi” yazınca yazısı olmayan kedi resimleri de çıkar, kategorisiz kalanlar yerini bulur. Bir kez 63 MB iner, resimlerine bilgisayarında bir kez bakar; resimlerin hiçbir yere gönderilmez. Arada yanılabilir."
+          control={<Switch id="eyesOn" checked={!!s.eyesOn} onCheckedChange={turnEyes} />}>
+          {s.eyesOn && <p id="eyesState" className="mt-2 text-sm font-medium">{eyes.error || eyes.phase ? eyesText(eyes) : looked ? `${num(looked)} gönderinin resmine bakıldı, ${num(items.filter(i => i.eyes?.length).length)} tanesinde bir şey tanındı.` : "Birazdan başlayacak."}</p>}
         </Line>
         <Line id="mindOn" title="Anlamına göre arama" text="Kelimeler birebir geçmese de ilgili gönderileri bulur. Bilgisayarında çalışan küçük bir yapay zekâ kullanır: bir kez 130 MB iner, gönderilerin bir kez okunur. Sonra yalnızca aramada “Anlamına göre ara”ya basınca ve yeni gönderi gelince çalışır. Yazıların hiçbir yere gönderilmez."
           control={<Switch id="mindOn" checked={!!s.mindOn} onCheckedChange={turnMind} />}>

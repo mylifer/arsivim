@@ -12,20 +12,23 @@ export type Item = {
   detail?: string; hidden?: boolean; filled?: number; dated?: number; topic?: string; pic?: string; gone?: number; checked?: number; place?: string; geo?: [number, number, string]; looked?: number; manualCat?: string
   desc?: string; picText?: string; picRead?: number; chain?: boolean; thread?: { id: string; text: string; pics?: string[] }[]; media?: string[]; video?: string; goneWhy?: "" | "deleted" | "private" | "account"
   /** Yazısındaki bağlantılar: adres, sayfanın başlığı, sitesi, kısa özeti */ links?: Link[]
+  /** Resimde görülenler (gorme.js), bakıldı mı, düşündürdüğü kategori */ eyes?: string[]; eyesAt?: number; eyesCat?: string
   /** İzlendiği an */ seen?: number; /** Günün seçkisinde "kalsın" dendiği an */ kept?: number
   fav?: boolean; later?: boolean; note?: string; tags?: string[]; noTags?: string[]; cols?: string[]
   // classify() ekler:
-  cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme"; words?: string[]; maybe?: string | null
+  cat?: string | null; why?: "" | "elle" | "hesap" | "kelime" | "benzer" | "kanal" | "ogrenme" | "resim"; words?: string[]; maybe?: string | null
 }
 export type Category = { id: string; name: string; keywords: string[]; first?: boolean; tags?: { name: string; words: string[] }[] }
 export type Settings = {
   categories: Category[]; authorRules: Record<string, string>; authorTags?: Record<string, string>; loose?: Record<string, string>; igUser?: string
   playlists: { id: string; name: string; by?: string }[]; collections: { id: string; name: string }[]; added?: string[]
-  backupOn?: boolean; backupMedia?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; linksOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean
+  backupOn?: boolean; backupMedia?: boolean; autoDays?: number; watchOn?: boolean; bigPics?: "off" | "fav" | "all"; favVideo?: boolean; readPics?: boolean; fillOn?: boolean; ytDates?: boolean; linksOn?: boolean; mapOn?: boolean; xShow?: boolean; mindOn?: boolean; eyesOn?: boolean
 }
 export type Fill = { on: boolean; pace?: number; left: number; until: number; error: string }
 /** Anlamına göre aramanın hazırlığı: önce model iner ("down"), sonra gönderiler okunur ("read"). */
 export type Mind = { phase: "" | "down" | "read"; part: number; left: number; total: number; pace: number; error: string; ready: boolean }
+/** Resim tanımanın durumu, aynı biçimde */
+export type Eyes = Omit<Mind, "ready">
 export type Backup = { last?: number; count?: number; error?: string; files?: { file: string }[]; /** Resim ve video dosyaları */ media?: { parts: number; count: number; bytes: number; last: number } }
 export type Source = { key: string; url(s: Settings): string; platform: Platform; list: string; label: string; needs?: "igUser"; playlist?: string; by?: string; finder?: boolean }
 export type Scan = { last: number; found: number; added: number; reason: string; fullDone?: boolean; total?: number }
@@ -36,7 +39,7 @@ export type Panel = null | "scan" | "cats" | "review" | "settings" | "phone" | "
 
 export type Layout = "akis" | "liste"
 export type State = {
-  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; links: Fill; spot: Fill; mind: Mind
+  ready: boolean; settings: Settings; items: Item[]; pics: Set<string>; videos: Set<string>; scans: Record<string, Scan>; live: Live[]; fill: Fill; dates: Fill; links: Fill; spot: Fill; mind: Mind; eyes: Eyes
   /** Anlamına göre arama: hangi yazı için, hangi gönderi ne kadar yakın */
   mean: { q: string; rank: Map<string, number> | null } | null
   reading: null | { left: number; paused?: boolean; until?: number; why?: string }; newVersion: { version: string; ready: boolean; failed?: boolean }; ownWindow: boolean
@@ -54,7 +57,7 @@ export const day = (ms?: number) => (ms ? new Date(ms).toLocaleDateString("tr", 
 
 let state: State = {
   ready: false, settings: { categories: [], authorRules: {}, playlists: [], collections: [] }, items: [], pics: new Set(), videos: new Set(), scans: {}, live: [], fill: { on: false, left: 0, until: 0, error: "" }, dates: { on: false, left: 0, until: 0, error: "" }, links: { on: false, left: 0, until: 0, error: "" }, spot: { on: false, left: 0, until: 0, error: "" },
-  mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, mean: null,
+  mind: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "", ready: false }, eyes: { phase: "", part: 0, left: 0, total: 0, pace: 0, error: "" }, mean: null,
   reading: null, newVersion: { version: "", ready: false }, ownWindow: false, nav: { kind: "home" }, tag: "", q: "", platform: "", list: "",
   layout: localStorage.layout === "liste" ? "liste" : "akis", pane: false,
   sort: localStorage.sort || "dateNew", open: null, picked: new Set(), panel: null, year: 0, saved: null, atlas: null, where: new Map(),
@@ -100,9 +103,9 @@ async function keepGuesses() {
 }
 const hays = new Map<string, { sig: string; hay: string }>()
 export function hay(i: Item) {
-  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.links?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
+  const sig = `${i.text.length}|${i.desc?.length || 0}|${i.thread?.length || 0}|${i.picText?.length || 0}|${i.links?.length || 0}|${i.eyes?.length || 0}|${i.author}|${i.note || ""}|${i.tags || ""}`
   let h = hays.get(i.id)
-  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.picText || ""} ${i.links?.map(l => `${linkText(l)} ${l.s || ""} ${l.d || ""}`).join(" ") || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
+  if (h?.sig !== sig) hays.set(i.id, (h = { sig, hay: Cat.norm(`${i.text} ${i.desc || ""} ${i.thread?.map(t => t.text).join(" ") || ""} ${i.picText || ""} ${i.links?.map(l => `${linkText(l)} ${l.s || ""} ${l.d || ""}`).join(" ") || ""} ${i.eyes?.join(" ") || ""} ${i.author} ${i.authorName || ""} ${i.note || ""} ${(i.tags || []).join(" ")}`) }))
   return h.hay
 }
 /* Uygulama yeri belli gönderilerinden öğrenir (bütünüyle bu bilgisayarda). Sonuç saklanır ki açılışta liste oynamasın. */
@@ -429,6 +432,19 @@ export async function turnMind(on: boolean) {
   await saveSettings({ mindOn: on })
   browser.runtime.sendMessage({ type: "mindNow" }).catch(() => {})
 }
+const askEyes = async () => set({ eyes: await browser.runtime.sendMessage({ type: "eyes?" }) })
+/** Yalnızca X'te duran resimlere de bakılabilsin diye izin sorulur; verilmezse arşivde saklananlarla yetinilir. */
+export async function turnEyes(on: boolean) {
+  if (on) await browser.permissions.request({ origins: ["https://pbs.twimg.com/*"] }).catch(() => {})
+  await saveSettings({ eyesOn: on })
+  browser.runtime.sendMessage({ type: "eyesNow" }).catch(() => {})
+}
+export function eyesText(e: Eyes) {
+  if (e.error) return e.error === "yer" ? "Bilgisayarında yeterli boş yer olmadığı için resim tanıma kurulamadı." : e.error === "ag" ? "Resim tanıma internete ulaşamadı. Bağlantına bakıp yeniden dene." : "Resim tanıma bir sorun yüzünden durdu. Yeniden deneyebilirsin."
+  if (e.phase === "down") return `Resim tanıma indiriliyor: %${Math.floor(e.part * 100)}.`
+  const mins = (e.left * (e.pace || 1)) / 60
+  return `Resimlere bakılıyor: ${num(e.left)} gönderi kaldı, yaklaşık ${mins < 60 ? `${Math.max(1, Math.round(mins))} dakika` : `${num(Math.round(mins / 60))} saat`}. Bir kez yapılır, Firefox açıkken arka planda ilerler.`
+}
 export async function dropMind() {
   await saveSettings({ mindOn: false })
   await browser.runtime.sendMessage({ type: "mindDrop" })
@@ -560,6 +576,7 @@ export function linkText(l: Link) {
 export function body(i: Item) {
   const text = i.text.includes("http") ? tidyLinks(i.text) : i.text
   if (!text && i.links?.some(l => l.t)) return i.links.find(l => l.t)!.t!
+  if (!text && i.eyes?.length) return `Resimde: ${i.eyes.slice(0, 3).join(", ")}`
   if (!text && i.text) return i.pic ? "Yalnızca resim paylaşmış" : "Yalnızca resim ya da bağlantı paylaşmış"
   return text || (i.platform !== "instagram" ? "Yazısı olmayan gönderi" : i.detail === "gone" ? "Açıklaması okunamadı" : i.detail ? "Açıklaması yok" : "Açıklaması henüz okunmadı")
 }
@@ -577,6 +594,7 @@ export function whyText(i: Item) {
   if (i.why === "benzer") return "Neden burada? Bu hesabın diğer gönderileri çoğunlukla burada."
   if (i.why === "kanal") return `${i.authorName || i.author} bu konuda bilinen bir ${i.platform === "reddit" ? "topluluk" : "hesap"}.`
   if (i.why === "ogrenme") return "Neden burada? Aynı kategorideki gönderilerine çok benziyor."
+  if (i.why === "resim") return "Neden burada? Yazısı yeterli değildi, resminde görünenlere bakıldı."
   if (i.maybe && !w) return `Emin değilim. “${catName(i.maybe)}” gönderilerine benziyor.`
   if (i.maybe) return `Emin değilim. Yazısında ${w} geçiyor, “${catName(i.maybe)}” olabilir.`
   return "Yazısında hiçbir kategorinin kelimesi geçmiyor."
@@ -840,18 +858,19 @@ export function start() {
     if (m.type === "dates" && !document.hidden) set({ dates: m.state })
     if (m.type === "links" && !document.hidden) set({ links: m.state })
     if (m.type === "mind") { if (!document.hidden) set({ mind: m.state }); if (!m.state.phase && !m.state.error) learn() }
+    if (m.type === "eyes" && !document.hidden) set({ eyes: m.state })
     if (m.type === "spot") { if (!document.hidden) set({ spot: m.state }); if (m.fresh) { got = null; if (state.atlas) locate() } }
     if (m.type === "live" && !document.hidden) applyLive(m.live)
   })
   let left = 0
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { left = Date.now(); return }
-    askFill(); askDates(); askLinks(); checkUpdate()
+    askFill(); askDates(); askLinks(); askEyes(); checkUpdate()
     askMind()
     askSpots()
     askLive().then(() => { if (Date.now() - left > 30 * 60e3) autoUpdate() })
     if (dirty) refresh()
   })
   browser.windows.getCurrent().then(w => set({ ownWindow: w.type === "popup" }))
-  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askLinks(); askMind(); askLive().then(autoUpdate) })
+  load().then(() => { checkUpdate(); loadSaved(); askFill(); askDates(); askLinks(); askMind(); askEyes(); askLive().then(autoUpdate) })
 }

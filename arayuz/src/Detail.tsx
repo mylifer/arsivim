@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { ChefHat, Clock, CloudOff, ExternalLink, Folder, FolderPlus, Heart, NotebookPen, Tag, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -84,6 +84,7 @@ export function Detail({ item: i, wide = false, pane = false }: { item: Item; wi
       {i.gone && <p className="flex gap-2.5 rounded-lg bg-secondary px-3 py-2.5 text-sm"><CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{day(i.gone)} tarihinde {PLATFORMS[i.platform]} bu gönderiyi artık göstermiyordu. {GONE[i.goneWhy || ""]}{(i.text || pic) && <> Yazısı{s.videos.has(i.id) ? ", resmi ve videosu" : pic && " ve resmi"} arşivinde duruyor.</>}</span></p>}
       {!!i.links?.length && <LinkCards item={i} />}
       {!!i.gone && <Elsewhere item={i} />}
+      {!!i.eyes?.length && <p id="eyes" className="text-sm text-muted-foreground">Resimde görünenler: {i.eyes.map((w, n) => <Fragment key={w}>{n > 0 && ", "}<button type="button" className="font-medium text-foreground underline underline-offset-4 hover:no-underline" title="Bunu ara" onClick={() => set({ q: w, nav: { kind: "all" }, tag: "", open: null })}>{w}</button></Fragment>)}</p>}
       {i.picText && <details className="text-sm"><summary className="cursor-pointer font-medium underline underline-offset-4 hover:no-underline">Resimdeki yazı</summary><p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-line select-text [overflow-wrap:anywhere]">{i.picText}</p></details>}
       <Thread item={i} />
       {recipe && <Button size="lg" onClick={() => setCook(true)}><ChefHat />Tarif olarak aç</Button>}
