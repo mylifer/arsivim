@@ -1,7 +1,7 @@
 "use strict";
 /* Google Drive eşitlemesinin bekçisi: Google girişi, zamanlama ve durum. Asıl iş bulut.js'te, ayrı bir işçide yapılır.
    Uygulama yalnızca kendi oluşturduğu dosyaları görebilir (drive.file izni), Drive'daki başka hiçbir şeyi göremez. */
-const CLOUD_APP = ""; // Google'daki uygulama kimliği. Gizli değildir.
+const CLOUD_APP = "714854660354-6ohh36a8gcooft8rnm94efcumtre5raf.apps.googleusercontent.com"; // Google'daki uygulama kimliği. Gizli değildir.
 const CLOUD = { host: "https://www.googleapis.com/*", scope: "https://www.googleapis.com/auth/drive.file", quiet: 2 * 60e3, gap: 30 * 60e3, look: 30 * 60e3 };
 const cloudState = { ready: !!CLOUD_APP, on: false, busy: false, phase: "", part: 0, size: 0, error: "", email: "", last: 0, full: "" };
 let cloudJob = null, cloudHolds = false, cloudKey = { token: "", until: 0 }, cloudDirty = 0, cloudLast = 0, cloudFirst = false;

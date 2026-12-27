@@ -81,7 +81,7 @@ Sol alttaki Ayarlar'dan açılır:
 
 ⋯ menüsündeki "Başka yerde bul", gönderiyi internet arşivinde, Google'da ya da kendi sitesinde arar. Yalnızca sen basınca yeni sekmede açılır.
 
-## Başka bilgisayarda da kullanmak (yakında)
+## Başka bilgisayarda da kullanmak
 
 Ayarlar'daki "Google Drive ile eşitle" kartında "Bağlan"a bas, Google hesabını seç. Gönderilerin, ayarların, taramaların, resimlerin ve yapay zekânın okudukları Drive'ındaki "Arşivim" klasörüne gider. Yeni bilgisayarda Arşivim'i kurup "Google Drive'dan getir"e basınca hepsi oraya iner. Sonra iki bilgisayar birbirini kendiliğinden günceller; ikisinde ayrı ayrı yaptığın değişiklikler birleştirilir. Arşivim yalnızca kendi oluşturduğu dosyaları görebilir, Drive'ındaki öteki dosyaları göremez. Drive'ında 1,5 GB'tan az yer kalırsa yeni resimler gönderilmez.
 
