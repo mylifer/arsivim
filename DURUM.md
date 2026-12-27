@@ -13,7 +13,14 @@
 
 - **Google Drive ile eşitleme** yazıldı ama kapalı: Google tarafındaki uygulama kimliği eklenince
   açılacak. README'de "yakında" diye geçiyor.
+  - Google Cloud Console'da henüz hiçbir şey oluşturulmadı (proje, izin ekranı, istemci yok).
+  - **İşe yaramadı:** bulut oturumunda iki kez denendi. Kullanıcı buluttaki tarayıcıyı göremediği
+    için Google'a giremiyor; bulut oturumu da onun bilgisayarındaki tarayıcıya ulaşamıyor.
+    Bu kayıt, kullanıcının bilgisayarında çalışan bir oturumda ya da elle yapılmalı.
+  - Kullanıcının kararları: girişi ve şartların onayını kendisi yapar; uygulamayı yayınlamadan
+    önce ona sorulur; kart ya da ücretli deneme kabul edilmez; gizli anahtar sohbete yazılmaz.
 
 ## Sıradaki adım
 
+- Google kaydını yapıp istemci kimliğini `eklenti/cloud.js` içindeki `CLOUD_APP` değerine yazmak.
 - Google uygulama kimliği eklenince Drive eşitlemesini açıp denemek. Başka planlı iş bilinmiyor.
